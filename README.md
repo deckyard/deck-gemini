@@ -12,6 +12,8 @@ count tokens; embeddings; model listing; the Files API for large media;
 context caching. Requests and replies are Google's own JSON, every request
 has a deadline and a reply cap, and rate limits are retried with backoff.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-gemini/)**
 
 ## Install
