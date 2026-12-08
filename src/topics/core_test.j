@@ -219,7 +219,7 @@ func testClientAndSettings() {
     testing.assertEqual(withBackoff($c, 250).backoffMs, 250);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
     testing.assertFalse($c.tls.skipVerify);
-    testing.assertTrue(withTls($c, http.TlsOptions{skipVerify: true}).tls.skipVerify);
+    testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
     for (def bad in [999, 3600001]) {
         try {
             withTimeout($c, $bad);

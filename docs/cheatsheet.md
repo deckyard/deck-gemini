@@ -150,7 +150,7 @@ closest it offers. Check arguments before acting on them.
 |---|---|
 | `apiKey as string` | the key; do not print a client |
 | `baseUrl as string` | the server, without the API version |
-| `tls as http.TlsOptions` | certificate checks for https |
+| `tls as net.TLSOptions` | certificate checks for https |
 | `allowPlainHttp as bool` | plain http to another machine allowed |
 | `timeoutMs as int` | the deadline of one attempt |
 | `retries as int` | retries of a 408, 409, 429 or 5xx, or a network failure before the request was sent |

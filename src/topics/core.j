@@ -64,7 +64,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  *
  * @field apiKey {string} the key sent in `x-goog-api-key`
  * @field baseUrl {string} the server's URL without a trailing slash, the API version not included
- * @field tls {http.TlsOptions} certificate checks for an `https` URL
+ * @field tls {net.TLSOptions} certificate checks for an `https` URL
  * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then crosses the network in clear)
  * @field timeoutMs {int} how long one request may take
  * @field retries {int} how many times a 408, 409, 429 or 5xx answer, or a network failure before the request was sent, is retried
@@ -76,7 +76,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
 export def struct Client {
     apiKey as string,
     baseUrl as string,
-    tls as http.TlsOptions,
+    tls as net.TLSOptions,
     allowPlainHttp as bool,
     timeoutMs as int,
     retries as int,
@@ -241,7 +241,7 @@ export func client(apiKey as string) {
     return Client{
         apiKey: $apiKey,
         baseUrl: DEFAULT_BASE_URL,
-        tls: http.TlsOptions{},
+        tls: net.TLSOptions{},
         allowPlainHttp: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
         retries: DEFAULT_RETRIES,
@@ -327,10 +327,10 @@ export func withPlainHttp(c as Client) {
  * last resort.
  *
  * @param c {Client} the client
- * @param tls {http.TlsOptions} the options
+ * @param tls {net.TLSOptions} the options
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as http.TlsOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) {
     $c.tls = $tls;
     return $c;
 }
@@ -527,7 +527,7 @@ func attempt(
         $sent["x-goog-api-key"] = $c.apiKey;
     }
     def maxBytes as int init $c.maxBytes;
-    def tls as http.TlsOptions init $c.tls;
+    def tls as net.TLSOptions init $c.tls;
     def t as task of http.BytesResponse init spawn {
         if ($isRaw) {
             return http.sendBytes(
@@ -1246,16 +1246,13 @@ export func call(c as Client, method as string, path as string, body as json.Val
 # httpOptions is the http.Options a positional timeout, body cap and TLS
 # setting stand for: a timeout of 0 means no idle timeout, as it did for the
 # positional calls.
-func httpOptions(timeoutMs as int, maxBytes as int, tls as http.TlsOptions) {
+func httpOptions(timeoutMs as int, maxBytes as int, tls as net.TLSOptions) {
     def o as http.Options;
     $o.timeoutMs = $timeoutMs;
     if ($timeoutMs == 0) {
         $o.timeoutMs = math.MAX_INT;
     }
     $o.maxBytes = $maxBytes;
-    def t as net.TLSOptions;
-    $t.skipVerify = $tls.skipVerify;
-    $t.caCert = $tls.caCert;
-    $o.tlsOptions = $t;
+    $o.tlsOptions = $tls;
     return $o;
 }
