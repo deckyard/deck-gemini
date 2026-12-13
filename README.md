@@ -7,8 +7,8 @@
 A client for the Google™ Gemini™ API as Google AI Studio serves it, for
 [Jennifer](https://jennifer-lang.dev/) programs: generate content from text
 and media with a system instruction, function calling and a tool loop that
-keeps thought signatures, structured output, thinking and safety settings;
-count tokens; embeddings; model listing; the Files API for large media;
+keeps thought signatures, structured output, thinking and safety settings,
+whole or streamed; count tokens; embeddings; model listing; the Files API for large media;
 context caching. Requests and replies are Google's own JSON, every request
 has a deadline and a reply cap, and rate limits are retried with backoff.
 
@@ -43,13 +43,13 @@ io.printf("%s\n", gemini.text(gemini.chat($c, $req)));
 
 A key comes from [Google AI Studio](https://aistudio.google.com/apikey);
 the free tier needs no billing account. The examples in `examples/` (a
-conversation, a tool loop, a file upload) read it from `GEMINI_API_KEY`.
+conversation, a tool loop, a streamed answer, a file upload) read it from `GEMINI_API_KEY`.
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, the default binary: the deck opens network
+Jennifer 0.29.0 or newer, the default binary: the deck opens network
 connections (capability `net`), so it does not load on `jennifer-tiny`.
-No streaming yet (it waits for streaming `http`); no Vertex AI™ yet.
+No Vertex AI™ yet.
 
 ## Development
 

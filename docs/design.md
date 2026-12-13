@@ -9,7 +9,7 @@ The deck is a thin client for the Gemini™ API as Google™ AI Studio serves it
 (`generativelanguage.googleapis.com/v1beta`, an API key in the
 `x-goog-api-key` header). It covers `generateContent` with media, a system
 instruction, function calling and a tool loop, structured output, thinking
-and safety settings; `countTokens`; embeddings; the model list; the Files
+and safety settings, whole or streamed; `countTokens`; embeddings; the model list; the Files
 API with its resumable upload; and context caching. `call` reaches any other
 endpoint with the same deadline, cap and retries.
 
@@ -22,8 +22,6 @@ provider-neutral facade is planned as its own deck over the three.
 
 Out of scope, on purpose:
 
-- **Streaming** (`streamGenerateContent`): `http` cannot read a response
-  incrementally yet.
 - **Vertex AI™**: OAuth tokens, regional endpoints and Cloud Storage URIs
   make it a client variant for later; requests, replies and errors keep
   their shape there.
@@ -99,6 +97,35 @@ Out of scope, on purpose:
   `x-goog-upload-url`, without the key. The data step is not retried and
   has its own deadline (`withUploadTimeout`; by default 5 minutes plus 1
   minute per 100 MB).
+- **Streaming** is `streamGenerateContent?alt=sse` over core `sse`. A
+  `Stream` is read with `next` one event at a time, and each `Chunk`
+  carries the event as Google sent it besides its text and thought text,
+  so function calls and usage are visible as they come. At the end the
+  deck puts the whole `GenerateContentResponse` together (`streamReply`),
+  so every reader, `addReply`, `addToolResults` and the tool loop's helpers
+  work on a streamed reply as on one from `chat`. Parts are kept as they
+  arrived; only runs of plain text parts (`text` and `thought`, nothing
+  else) are joined, so thought signatures stay on the part that carried
+  them, which is what Google wants back. The `openai` and `anthropic` decks share the names
+  (`openStream`, `next`, `closeStream`, `streamReply`), so the `llm` deck
+  can stream through the three.
+- **A stream has one candidate.** A `candidateCount` other than 1 is
+  refused before sending, and an event with another candidate is an
+  error, so the joined reply is never a mix.
+- **A stream must end.** A reply without a finish reason and without a
+  blocked prompt is kind `"closed"`: the server or a proxy ended the
+  connection early, and a cut answer must not pass as a whole one. An
+  error object inside the stream is a `GeminiError` with the status it
+  names.
+- **Retries stop at the first byte of the reply.** Opening follows the
+  deck's retry rule (a refused or 5xx answer, a network failure before the
+  request was sent); a stream that has begun is never sent again.
+- **Two tool schema dialects.** `tool` sends `parameters`, Google's
+  OpenAPI 3.0 subset, which every Gemini model reads; `jsonSchemaTool`
+  sends `parametersJsonSchema`, a JSON Schema, which says what the subset
+  cannot (`additionalProperties`, `$ref`, `const`, `oneOf`) and is the
+  schema the other two LLM decks take. The API refuses both in one
+  declaration, so a builder sets one.
 - **Context caches**: `updateCacheTtl` sends `updateMask=ttl`, the only
   field the API lets change.
 
@@ -135,7 +162,10 @@ the kind and read the fields; no code matches a message.
 - The upload URL the server sends must be on the client's own origin, so a
   hostile or broken server cannot send the bytes elsewhere.
 - Every attempt has a deadline (`withTimeout`, 5 minutes by default) and
-  every reply a cap (`withMaxBytes`, `DEFAULT_MAX_BYTES` 32 MiB). A JSON
+  every reply a cap (`withMaxBytes`, `DEFAULT_MAX_BYTES` 32 MiB). A stream
+  has the cap over the whole stream, 16 MiB per event (core `sse`) and
+  `MAX_STREAM_PARTS` parts; the timeout is the longest wait for the next
+  byte, since a long answer may stream for longer than any deadline. A JSON
   request is at most `MAX_REQUEST_BYTES` (Google's 100 MB), a file at most
   `MAX_FILE_BYTES` (2 GB).
 - Listings stop after `MAX_PAGES` pages (`MAX_FILE_PAGES` for files), and
@@ -154,7 +184,10 @@ The suite runs offline against loopback fakes written in Jennifer: an
 and records what it got (key, upload headers, body), and a raw `net` fake
 for connections that are refused, closed before any byte, reset with
 `net.abort` before the request was read or after part of an answer, or
-broken off mid-answer. The examples were run against a local fake. No
+broken off mid-answer. Streams are served by the same fake as event
+streams: joined text and kept signatures, a blocked prompt, a retried 503,
+an error event, a stream cut short, malformed events, the cap, and the
+refusals. The examples were run against a local fake. No
 fixture came from a live call: no API key was available, and one live call
 remains to be made. The vendor reference was checked on 2026-11-14 and 15
 (generate-content, structured output, thinking, thought signatures, files,
@@ -179,6 +212,8 @@ caching, embeddings, the model list).
 - Transport errors as `net.NetError` with `sent` and `replied` (M28.65),
   which the retry rule is keyed on, and `net.abort` for the tests (M28.71).
 - `json`'s decoder caps throwing `"limit"` (M28.68).
-- Later: streaming responses (M30.9), bulk number reads from `json`
+- Streaming responses and the `sse` module (M30.9, 0.29.0), hence the
+  floor `>=0.29.0`.
+- Later: bulk number reads from `json`
   (M29.8), streaming request bodies (M30.10) and a smaller `Value`
   (M29.11) would lift the limitations above.

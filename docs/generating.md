@@ -84,6 +84,46 @@ $req = gemini.addUserText($req, "And why are sunsets red?");
 $reply = gemini.chat($c, $req);
 ```
 
+## Streaming
+
+`openStream` sends the request with streaming on
+(`streamGenerateContent?alt=sse`) and returns once the reply has begun.
+`next` takes in one event at a time: each `Chunk` has the answer text and
+thought summary text that arrived, and the event itself (function calls,
+signatures, usage and the finish reason come as events too, some without
+text). At the end the chunk is `done` and `streamReply` gives the whole
+`GenerateContentResponse`, as `chat` would have returned it, so the
+readers, `addReply` and `addToolResults` take it.
+
+```jennifer
+def s as gemini.Stream init gemini.openStream($c, $req);
+while (true) {
+    def ch as gemini.Chunk init gemini.next($s);
+    $s = $ch.stream;
+    if ($ch.done) {
+        break;
+    }
+    io.printf("%s", $ch.text);
+}
+def whole as json.Value init gemini.streamReply($s);
+$req = gemini.addReply($req, $whole);
+```
+
+The reply is put together from the parts as they came: thought parts and
+`thoughtSignature`s are kept where they arrived, and only runs of plain
+text parts (text and the `thought` flag, nothing else) are joined. A
+stream carries one candidate; a `candidateCount` other than 1 is refused.
+
+The client's settings apply. Its `maxBytes` caps the whole stream (kind
+`"limit"`), as does 16 MiB per event and `MAX_STREAM_PARTS` parts; its
+timeout is the longest wait for the next byte, not for the whole reply.
+Opening is retried like any request (a 408, 409, 429 or 5xx, a network
+failure before the request was sent); once the reply has begun nothing is
+sent again. An error Google sends inside the stream is a `GeminiError`
+with the status it names; a stream that ends without a finish reason (or
+a blocked prompt) is kind `"closed"`. `closeStream` ends a stream early,
+and from another task it ends a `next` waiting there.
+
 ## Structured output
 
 `withJsonSchema(req, schema)` asks for JSON matching a JSON Schema: it

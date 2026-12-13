@@ -37,6 +37,18 @@ model); `withToolMode` with `VALIDATED` is the closest it offers.
 decides), `ANY` (it must call one, of `allowed` when given), `NONE`, or
 `VALIDATED`.
 
+`tool` sends the schema as `parameters`, Google's OpenAPI subset: `type`,
+`properties`, `required`, `enum`, `items`, `nullable`, `anyOf` and a few
+more. `jsonSchemaTool` sends it as `parametersJsonSchema`, a JSON Schema,
+for what the subset cannot say: `additionalProperties`, `$ref` and
+`$defs`, `const`, `oneOf`. It is the schema the openai and anthropic decks
+take, so one schema serves all three. A declaration has one or the other.
+
+```jennifer
+def strict as json.Value init json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": false}');
+$req = gemini.addTool($req, gemini.jsonSchemaTool("getForecast", "The forecast for a city.", $strict));
+```
+
 ## The tool loop
 
 `runTools(c, req, handler, maxTurns)` sends the request; while the answer

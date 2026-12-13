@@ -43,6 +43,7 @@ mid-answer `"closed"`, a cancelled task `"cancelled"`.
 | `MAX_FILE_BYTES` | `2000000000` | the largest upload, Google's 2 GB |
 | `MAX_FILE_PAGES` | `1000` | the most pages `files` reads (100 files each) |
 | `MAX_CACHE_TTL_SECONDS` | `31536000` | the longest cache TTL |
+| `MAX_STREAM_PARTS` | `4096` | the most parts one streamed reply may hold |
 
 ## The client
 
@@ -96,16 +97,34 @@ mid-answer `"closed"`, a cancelled task `"cancelled"`.
 | `blockReason(reply)` | `string` | why there is no full answer, `""` when there is one |
 | `usage(reply)` | `Usage` | the token counts |
 
+## Streaming
+
+`streamGenerateContent` over server-sent events. The client's `maxBytes`
+caps the whole stream, its timeout is the longest wait for the next byte;
+an event is at most 16 MiB. Opening is retried as any request; once the
+reply has begun nothing is sent again.
+
+| Function | Returns | Does |
+|---|---|---|
+| `openStream(c, req)` | `Stream` | send the request, return once the reply has begun; one candidate only |
+| `next(s)` | `Chunk` | the next event taken in; `done` at the end, the reply then put together; a stream ending without a finish reason is kind `"closed"` |
+| `closeStream(s)` | `null` | end it early (safe twice) |
+| `streamReply(s)` | `json.Value` | the whole `GenerateContentResponse` of a done stream, as `chat` returns it: signatures kept, plain text runs joined |
+
 ## Function calling
 
 Gemini™ has no strict mode for tools, so there is no `withStrict` (the
 openai and anthropic decks have one): its schemas are an OpenAPI™ subset
 that steers the model, and `withToolMode(req, "VALIDATED", [])` is the
-closest it offers. Check arguments before acting on them.
+closest it offers. Check arguments before acting on them. `tool` sends
+the schema as `parameters` (Google's OpenAPI subset); `jsonSchemaTool`
+sends it as `parametersJsonSchema` (JSON Schema, with
+`additionalProperties`, `$ref` and the rest).
 
 | Function | Returns | Does |
 |---|---|---|
-| `tool(name, description, schema)` | `json.Value` | a function declaration to offer |
+| `tool(name, description, schema)` | `json.Value` | a function declaration to offer, the schema as `parameters` |
+| `jsonSchemaTool(name, description, schema)` | `json.Value` | a function declaration whose schema is JSON Schema, as `parametersJsonSchema` |
 | `addTool(req, decl)` | `json.Value` | offer one more, in the one `functionDeclarations` entry |
 | `addTools(req, decls)` | `json.Value` | offer several more |
 | `toolError(message)` | `json.Value` | `{"error": message}`, a failed call's result for the model |
@@ -214,6 +233,30 @@ closest it offers. Check arguments before acting on them.
 | `calls as int` | the function calls the handler ran |
 | `usage as Usage` | the token counts of every reply, summed |
 | `stopped as string` | `""` when the model finished, `"maxTurns"` when the loop ran out of turns |
+
+### `Stream`
+
+| Field | Meaning |
+|---|---|
+| `client as Client` | the client (holds the key) |
+| `events as sse.Stream` | the event stream under it |
+| `what as string` | the request, for messages |
+| `head as json.Value` | the reply's fields other than `candidates`, as they arrived |
+| `candidate as json.Value` | the candidate's fields other than `content`, as they arrived |
+| `parts as list of json.Value` | the parts so far, a text part's text kept in `texts` |
+| `texts as list of string` | each part's text so far |
+| `reply as json.Value` | the whole reply, once `done` |
+| `done as bool` | whether the reply has ended |
+
+### `Chunk`
+
+| Field | Meaning |
+|---|---|
+| `text as string` | answer text that arrived |
+| `thoughts as string` | thought summary text that arrived |
+| `event as json.Value` | the event as Google sent it; JSON `null` when `done` |
+| `done as bool` | whether the reply has ended |
+| `stream as Stream` | the stream to read on from |
 
 ### `FileInfo`
 

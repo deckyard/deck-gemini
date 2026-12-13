@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - tools: function declarations, the tool mode, reading function
 # calls, sending results back, and the tool loop. Spliced into gemini.j via
@@ -63,7 +63,7 @@ export def struct ToolRun {
  *   def weather as json.Value init gemini.tool("getWeather", "The weather in a city now.",
  *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
  */
-export func tool(name as string, description as string, schema as json.Value) {
+export func tool(name as string, description as string, schema as json.Value) as json.Value {
     if (not regex.matches(FUNCTION_NAME, $name)) {
         fail("a function name is letters, digits, _ . : and -, starting with a letter or _, at most 128, got " +
             shown($name));
@@ -80,6 +80,36 @@ export func tool(name as string, description as string, schema as json.Value) {
 }
 
 /**
+ * A tool whose parameters are a JSON Schema (`parametersJsonSchema`)
+ * rather than Google's OpenAPI subset (`parameters`, which `tool` sends).
+ * JSON Schema has what the subset lacks, such as `additionalProperties`,
+ * `$ref` / `$defs`, `const` and `oneOf`, and is the same schema the
+ * openai and anthropic decks take. A declaration carries one of the two,
+ * never both. As with `tool`, the schema steers the model and is not
+ * enforced.
+ *
+ * @param name {string} the name the model calls it by: letters, digits, `_`, `.`, `:` and `-`, at most 128
+ * @param description {string} what it does and when to use it; the model reads it
+ * @param schema {json.Value} its parameters as a JSON Schema object
+ * @return {json.Value} `{"name", "description", "parametersJsonSchema"}`
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the schema is not an object
+ * @example
+ *   def weather as json.Value init gemini.jsonSchemaTool("getWeather", "The weather in a city now.",
+ *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": false}'));
+ */
+export func jsonSchemaTool(
+    name as string,
+    description as string,
+    schema as json.Value) as json.Value {
+    def d as json.Value init tool($name, $description, json.decode("null"));
+    if (json.typeOf($schema) != "map") {
+        fail("the JSON Schema of " + shown($name) + " is a " + json.typeOf($schema) +
+            ", not an object");
+    }
+    return json.set($d, "/parametersJsonSchema", $schema);
+}
+
+/**
  * The request offering one more tool. Every declaration goes into one
  * `tools[]` entry, `{"functionDeclarations": [...]}`, created when absent;
  * other tools (such as `{"googleSearch": {}}`) stay.
@@ -89,7 +119,7 @@ export func tool(name as string, description as string, schema as json.Value) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the tool is not an object with a name, or a tool of that name is offered already
  */
-export func addTool(req as json.Value, decl as json.Value) {
+export func addTool(req as json.Value, decl as json.Value) as json.Value {
     return addTools($req, [$decl]);
 }
 
@@ -101,7 +131,7 @@ export func addTool(req as json.Value, decl as json.Value) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" as `addTool`
  */
-export func addTools(req as json.Value, decls as list of json.Value) {
+export func addTools(req as json.Value, decls as list of json.Value) as json.Value {
     requestModel($req);
     if (json.typeOf($req, "/tools") != "list") {
         $req = json.set($req, "/tools", json.list());
@@ -146,7 +176,7 @@ export func addTools(req as json.Value, decls as list of json.Value) {
  * @example
  *   return gemini.toolError("no such city: " + json.asString($input, "/city"));
  */
-export func toolError(message as string) {
+export func toolError(message as string) as json.Value {
     return json.map({"error": $message});
 }
 
@@ -161,7 +191,10 @@ export func toolError(message as string) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the mode is not one of them
  */
-export func withToolMode(req as json.Value, mode as string, allowed as list of string) {
+export func withToolMode(
+    req as json.Value,
+    mode as string,
+    allowed as list of string) as json.Value {
     requestModel($req);
     if (not lists.contains(TOOL_MODES, $mode)) {
         fail("a tool mode is AUTO, ANY, NONE or VALIDATED, got " + shown($mode));
@@ -181,7 +214,7 @@ export func withToolMode(req as json.Value, mode as string, allowed as list of s
  * @return {list of ToolCall} the calls, empty when there are none
  * @throws {GeminiError} kind "gemini" when a call has no name
  */
-export func toolCalls(reply as json.Value) {
+export func toolCalls(reply as json.Value) as list of ToolCall {
     def calls as list of ToolCall init [];
     if (json.typeOf($reply, "/candidates/0/content/parts") != "list") {
         return $calls;
@@ -241,7 +274,7 @@ func responsePart(call as ToolCall, result as json.Value) {
 export func addToolResults(
     req as json.Value,
     calls as list of ToolCall,
-    results as list of json.Value) {
+    results as list of json.Value) as json.Value {
     if (len($calls) != len($results)) {
         fail(io.sprintf("%d calls but %d results", len($calls), len($results)));
     }
@@ -280,7 +313,7 @@ export func addToolResults(
  *   def run as gemini.ToolRun init gemini.runTools($c, $req, tool, 8);
  *   io.printf("%s\n", gemini.text($run.reply));
  */
-export func runTools(c as Client, req as json.Value, handler as func, maxTurns as int) {
+export func runTools(c as Client, req as json.Value, handler as func, maxTurns as int) as ToolRun {
     def none as json.Value;
     return toolLoop($c, $req, $handler, false, $none, $maxTurns);
 }
@@ -304,7 +337,7 @@ export func runToolsWith(
     req as json.Value,
     handler as func,
     context as json.Value,
-    maxTurns as int) {
+    maxTurns as int) as ToolRun {
     return toolLoop($c, $req, $handler, true, $context, $maxTurns);
 }
 

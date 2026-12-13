@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -8,9 +8,9 @@
  * (`generativelanguage.googleapis.com/v1beta`), over HTTPS with an API key
  * in the `x-goog-api-key` header: generate content from text and media,
  * with a system instruction, function calling and a tool loop, structured
- * output, thinking and safety settings; count tokens; embeddings; list
- * models; upload media through the Files API; context caching. `call`
- * reaches any other endpoint.
+ * output, thinking and safety settings, whole or streamed; count tokens;
+ * embeddings; list models; upload media through the Files API; context
+ * caching. `call` reaches any other endpoint.
  *
  * Requests and replies are `json.Value` documents in Google's own shape,
  * so every field the API knows can be set and read. The builders
@@ -36,6 +36,7 @@
  * | `embed` | `embed`, `embedMany` |
  * | `files` | the Files API: resumable upload, get, list, delete, wait |
  * | `caches` | context caching: create, get, list, update the TTL, delete |
+ * | `stream` | `openStream`, `next`, `closeStream`, `streamReply`: a reply read as it is generated |
  *
  * @module gemini
  * @see https://ai.google.dev/api
@@ -58,6 +59,7 @@ use task;
 use time;
 
 import "http.j" as http;
+import "sse.j" as sse;
 import "uri.j" as uri;
 
 include "topics/core.j";
@@ -66,3 +68,4 @@ include "topics/tools.j";
 include "topics/embed.j";
 include "topics/files.j";
 include "topics/caches.j";
+include "topics/stream.j";

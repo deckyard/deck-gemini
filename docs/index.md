@@ -7,12 +7,12 @@ A client for the [Google™ Gemini™ API](https://ai.google.dev/api) as Google
 AI Studio serves it (`generativelanguage.googleapis.com/v1beta`), over raw
 HTTPS. It generates content from text and media, with a system
 instruction, function calling and a tool loop, structured output, thinking
-and safety settings; counts tokens; makes embeddings; lists models;
+and safety settings, whole or streamed; counts tokens; makes embeddings; lists models;
 uploads media through the Files API; and manages context caches. `call`
 reaches every other endpoint.
 
 - [Generating content](generating.md): requests, media, conversations,
-  structured output, thinking, safety, token counts.
+  streaming, structured output, thinking, safety, token counts.
 - [Function calling](tools.md): declarations, the tool loop, thought
   signatures, passing context to a handler.
 - [Embeddings](embeddings.md): one text or many.
@@ -171,9 +171,6 @@ came) and `reason` `PROMPT_BLOCKED` or `RESPONSE_BLOCKED`. See
 
 ## Out of v1
 
-- **Streaming** (`streamGenerateContent`, server-sent events). `http`
-  cannot read a response incrementally yet; M30.9 adds that and an `sse`
-  module, after which streaming is an addition here.
 - **The Interactions API** (`/v1beta/interactions`), Google's newer
   stateful interface, the Live API (WebSockets), the Batch API and file
   search stores. `call` reaches the plain HTTP ones.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * White-box tests: jennifer test src/gemini_test.j
@@ -22,3 +22,4 @@ include "topics/tools_test.j";
 include "topics/embed_test.j";
 include "topics/files_test.j";
 include "topics/caches_test.j";
+include "topics/stream_test.j";
