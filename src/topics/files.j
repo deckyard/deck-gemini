@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - files: the Files API for media too large to inline. A resumable
 # upload (start, then upload and finalize), get, list, delete, and waiting
@@ -99,7 +99,11 @@ func uploadDeadline(c as Client, size as int) {
  *   def f as gemini.FileInfo init gemini.uploadFile($c, fs.readBytes("talk.mp3"), "audio/mpeg", "talk");
  *   $req = gemini.addParts($req, "user", [gemini.textPart("Summarise this."), gemini.filePart($f.mimeType, $f.uri)]);
  */
-export func uploadFile(c as Client, data as bytes, mimeType as string, displayName as string) {
+export func uploadFile(
+    c as Client,
+    data as bytes,
+    mimeType as string,
+    displayName as string) as FileInfo {
     checkMime($mimeType);
     if (len($displayName) > 512) {
         fail("a display name is at most 512 characters");
@@ -161,7 +165,7 @@ export func uploadFile(c as Client, data as bytes, mimeType as string, displayNa
  * @return {FileInfo} the file
  * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once deleted or expired)
  */
-export func file(c as Client, name as string) {
+export func file(c as Client, name as string) as FileInfo {
     def n as string init resourceName("files", $name);
     return fileFrom(apiRequest($c, "GET", "/" + $n, "", "file " + $n));
 }
@@ -174,7 +178,7 @@ export func file(c as Client, name as string) {
  * @throws {GeminiError} kind "gemini" when the API refuses
  * @throws {Error} kind "limit" after `MAX_FILE_PAGES` pages, or when they are over the reply cap together
  */
-export func files(c as Client) {
+export func files(c as Client) as list of FileInfo {
     def out as list of FileInfo init [];
     for (def v in pages($c, "/files", "files", 100, MAX_FILE_PAGES, "files")) {
         $out[] = fileFrom($v);
@@ -187,9 +191,10 @@ export func files(c as Client) {
  *
  * @param c {Client} the client
  * @param name {string} `files/<id>` or the bare id
+ * @return {null} nothing
  * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 when it is gone)
  */
-export func deleteFile(c as Client, name as string) {
+export func deleteFile(c as Client, name as string) as null {
     def n as string init resourceName("files", $name);
     apiRequest($c, "DELETE", "/" + $n, "", "delete " + $n);
 }
@@ -205,7 +210,7 @@ export func deleteFile(c as Client, name as string) {
  * @throws {GeminiError} kind "gemini" when processing failed (state `FAILED`) or the API refuses
  * @throws {Error} kind "timeout" when it is still processing after `timeoutMs`
  */
-export func waitForFile(c as Client, name as string, timeoutMs as int) {
+export func waitForFile(c as Client, name as string, timeoutMs as int) as FileInfo {
     checkRange($timeoutMs, 1000, 3600000, "the wait");
     def deadline as time.Time init time.add(time.now(), time.fromMilliseconds($timeoutMs));
     def pause as int init 500;

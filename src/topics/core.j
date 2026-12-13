@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - core: the client and its settings, the HTTP exchange with its
 # deadline, cap and retries, errors, JSON readers, paging, `call` and the
@@ -234,7 +234,7 @@ func checkRange(value as int, low as int, high as int, what as string) {
  * @example
  *   def c as gemini.Client init gemini.client(os.getEnv("GEMINI_API_KEY"));
  */
-export func client(apiKey as string) {
+export func client(apiKey as string) as Client {
     if (len($apiKey) > 1024 or not regex.matches(KEY_FORM, $apiKey)) {
         fail("an API key is 1 to 1024 printable characters without spaces");
     }
@@ -299,7 +299,7 @@ func checkUrl(c as Client) {
  * @return {Client} the client
  * @throws {GeminiError} kind "gemini" when the URL is not an absolute http(s) URL without query or fragment
  */
-export func withBaseUrl(c as Client, baseUrl as string) {
+export func withBaseUrl(c as Client, baseUrl as string) as Client {
     def base as string init $baseUrl;
     while (strings.endsWith($base, "/")) {
         $base = $base[..len($base) - 1];
@@ -316,7 +316,7 @@ export func withBaseUrl(c as Client, baseUrl as string) {
  * @param c {Client} the client
  * @return {Client} the client
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -330,7 +330,7 @@ export func withPlainHttp(c as Client) {
  * @param tls {net.TLSOptions} the options
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as net.TLSOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) as Client {
     $c.tls = $tls;
     return $c;
 }
@@ -343,7 +343,7 @@ export func withTls(c as Client, tls as net.TLSOptions) {
  * @param ms {int} 1000 to 3600000 milliseconds
  * @return {Client} the client
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 3600000, "the timeout");
     $c.timeoutMs = $ms;
     return $c;
@@ -361,7 +361,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param n {int} 0 (no retries) to 10
  * @return {Client} the client
  */
-export func withRetries(c as Client, n as int) {
+export func withRetries(c as Client, n as int) as Client {
     checkRange($n, 0, 10, "the retries");
     $c.retries = $n;
     return $c;
@@ -376,7 +376,7 @@ export func withRetries(c as Client, n as int) {
  * @param ms {int} 0 to 60000 milliseconds
  * @return {Client} the client
  */
-export func withBackoff(c as Client, ms as int) {
+export func withBackoff(c as Client, ms as int) as Client {
     checkRange($ms, 0, 60000, "the backoff");
     $c.backoffMs = $ms;
     return $c;
@@ -389,7 +389,7 @@ export func withBackoff(c as Client, ms as int) {
  * @param most {int} 65536 to 1073741824 bytes
  * @return {Client} the client
  */
-export func withMaxBytes(c as Client, most as int) {
+export func withMaxBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 1073741824, "the largest reply");
     $c.maxBytes = $most;
     return $c;
@@ -404,7 +404,7 @@ export func withMaxBytes(c as Client, most as int) {
  * @param most {int} 1024 to 1073741824 bytes
  * @return {Client} the client
  */
-export func withMaxToolInput(c as Client, most as int) {
+export func withMaxToolInput(c as Client, most as int) as Client {
     checkRange($most, 1024, 1073741824, "the largest tool input");
     $c.maxToolInput = $most;
     return $c;
@@ -418,7 +418,7 @@ export func withMaxToolInput(c as Client, most as int) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withUploadTimeout(c as Client, ms as int) {
+export func withUploadTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the upload timeout");
     $c.uploadTimeoutMs = $ms;
     return $c;
@@ -1181,7 +1181,7 @@ func modelFrom(v as json.Value) {
  *       io.printf("%s %d\n", $m.name, $m.inputTokenLimit);
  *   }
  */
-export func models(c as Client) {
+export func models(c as Client) as list of ModelInfo {
     def out as list of ModelInfo init [];
     for (def v in pages($c, "/models", "models", 1000, MAX_PAGES, "models")) {
         $out[] = modelFrom($v);
@@ -1197,7 +1197,7 @@ export func models(c as Client) {
  * @return {ModelInfo} the model
  * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 for an unknown model)
  */
-export func model(c as Client, name as string) {
+export func model(c as Client, name as string) as ModelInfo {
     def path as string init modelName($name);
     return modelFrom(apiRequest($c, "GET", "/" + $path, "", "model " + shown($name)));
 }
@@ -1214,7 +1214,7 @@ export func model(c as Client, name as string) {
  * @example
  *   def ops as json.Value init gemini.call($c, "GET", "/batches?pageSize=10", json.decode("null"));
  */
-export func call(c as Client, method as string, path as string, body as json.Value) {
+export func call(c as Client, method as string, path as string, body as json.Value) as json.Value {
     if (not lists.contains(["GET", "POST", "PATCH", "DELETE"], $method)) {
         fail("a method is GET, POST, PATCH or DELETE, got " + shown($method));
     }

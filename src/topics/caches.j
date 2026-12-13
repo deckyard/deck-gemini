@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - caches: explicit context caching (`cachedContents`): create from
 # a request, get, list, update the TTL, delete. Spliced into gemini.j via
@@ -79,7 +79,11 @@ func ttlText(seconds as int) {
  *   def cache as gemini.CacheInfo init gemini.createCache($c, $docs, 3600, "manual");
  *   def req as json.Value init gemini.addUserText(gemini.withCachedContent(gemini.newRequest("gemini-3.8-flash"), $cache.name), "What does chapter 2 say?");
  */
-export func createCache(c as Client, req as json.Value, ttlSeconds as int, displayName as string) {
+export func createCache(
+    c as Client,
+    req as json.Value,
+    ttlSeconds as int,
+    displayName as string) as CacheInfo {
     def name as string init requestModel($req);
     if (len($displayName) > 128) {
         fail("a cache's display name is at most 128 characters");
@@ -111,7 +115,7 @@ export func createCache(c as Client, req as json.Value, ttlSeconds as int, displ
  * @return {CacheInfo} the cache
  * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once expired)
  */
-export func cache(c as Client, name as string) {
+export func cache(c as Client, name as string) as CacheInfo {
     def n as string init resourceName("cachedContents", $name);
     return cacheFrom(apiRequest($c, "GET", "/" + $n, "", "cache " + $n));
 }
@@ -124,7 +128,7 @@ export func cache(c as Client, name as string) {
  * @throws {GeminiError} kind "gemini" when the API refuses
  * @throws {Error} kind "limit" after `MAX_PAGES` pages, or when they are over the reply cap together
  */
-export func caches(c as Client) {
+export func caches(c as Client) as list of CacheInfo {
     def out as list of CacheInfo init [];
     for (def v in pages($c, "/cachedContents", "cachedContents", 1000, MAX_PAGES, "caches")) {
         $out[] = cacheFrom($v);
@@ -142,7 +146,7 @@ export func caches(c as Client) {
  * @return {CacheInfo} the cache, with its new `expireTime`
  * @throws {GeminiError} kind "gemini" when an argument is malformed or the API refuses
  */
-export func updateCacheTtl(c as Client, name as string, ttlSeconds as int) {
+export func updateCacheTtl(c as Client, name as string, ttlSeconds as int) as CacheInfo {
     def n as string init resourceName("cachedContents", $name);
     def body as json.Value init json.map({"ttl": ttlText($ttlSeconds)});
     return cacheFrom(apiRequest(
@@ -158,9 +162,10 @@ export func updateCacheTtl(c as Client, name as string, ttlSeconds as int) {
  *
  * @param c {Client} the client
  * @param name {string} `cachedContents/<id>` or the bare id
+ * @return {null} nothing
  * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses
  */
-export func deleteCache(c as Client, name as string) {
+export func deleteCache(c as Client, name as string) as null {
     def n as string init resourceName("cachedContents", $name);
     apiRequest($c, "DELETE", "/" + $n, "", "deleteCache " + $n);
 }

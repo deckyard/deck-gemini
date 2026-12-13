@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - content: request builders and parts, generation settings
 # (structured output, thinking, safety, a cache), `chat`, `countTokens` and
@@ -80,7 +80,7 @@ export def struct Usage {
  * @example
  *   def req as json.Value init gemini.newRequest("gemini-3.8-flash");
  */
-export func newRequest(model as string) {
+export func newRequest(model as string) as json.Value {
     def name as string init modelName($model);
     return json.set(json.set(json.map(), "/model", $name), "/contents", json.list());
 }
@@ -125,7 +125,7 @@ func ensureMap(req as json.Value, ptr as string) {
  * @example
  *   $req = gemini.withSystem($req, "Answer in one sentence.");
  */
-export func withSystem(req as json.Value, text as string) {
+export func withSystem(req as json.Value, text as string) as json.Value {
     requestModel($req);
     return json.set(
         $req,
@@ -139,7 +139,7 @@ export func withSystem(req as json.Value, text as string) {
  * @param text {string} the text
  * @return {json.Value} `{"text": ...}`
  */
-export func textPart(text as string) {
+export func textPart(text as string) as json.Value {
     return json.map({"text": $text});
 }
 
@@ -166,7 +166,7 @@ func checkMime(mimeType as string) {
  * @example
  *   $req = gemini.addParts($req, "user", [gemini.textPart("What is this?"), gemini.inlinePart("image/png", fs.readBytes("cat.png"))]);
  */
-export func inlinePart(mimeType as string, data as bytes) {
+export func inlinePart(mimeType as string, data as bytes) as json.Value {
     checkMime($mimeType);
     def inline as json.Value init json.map({
         "mimeType": $mimeType,
@@ -184,7 +184,7 @@ export func inlinePart(mimeType as string, data as bytes) {
  * @return {json.Value} `{"fileData": {"mimeType": ..., "fileUri": ...}}`
  * @throws {GeminiError} kind "gemini" when the MIME type is malformed or the URI is empty
  */
-export func filePart(mimeType as string, uri as string) {
+export func filePart(mimeType as string, uri as string) as json.Value {
     checkMime($mimeType);
     if ($uri == "" or strings.contains($uri, " ")) {
         fail("a file URI is not empty and has no spaces, got " + shown($uri));
@@ -201,7 +201,7 @@ export func filePart(mimeType as string, uri as string) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the role is neither or there are no parts
  */
-export func addParts(req as json.Value, role as string, parts as list of json.Value) {
+export func addParts(req as json.Value, role as string, parts as list of json.Value) as json.Value {
     requestModel($req);
     if ($role != "user" and $role != "model") {
         fail("a role is user or model, got " + shown($role));
@@ -224,7 +224,7 @@ export func addParts(req as json.Value, role as string, parts as list of json.Va
  * @param text {string} the text
  * @return {json.Value} the request
  */
-export func addText(req as json.Value, role as string, text as string) {
+export func addText(req as json.Value, role as string, text as string) as json.Value {
     return addParts($req, $role, [textPart($text)]);
 }
 
@@ -237,7 +237,7 @@ export func addText(req as json.Value, role as string, text as string) {
  * @example
  *   $req = gemini.addUserText($req, "Why is the sky blue?");
  */
-export func addUserText(req as json.Value, text as string) {
+export func addUserText(req as json.Value, text as string) as json.Value {
     return addParts($req, "user", [textPart($text)]);
 }
 
@@ -251,7 +251,7 @@ export func addUserText(req as json.Value, text as string) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the reply has no answer (a blocked prompt)
  */
-export func addReply(req as json.Value, reply as json.Value) {
+export func addReply(req as json.Value, reply as json.Value) as json.Value {
     requestModel($req);
     if (json.typeOf($reply, "/candidates/0/content/parts") != "list") {
         fail("the reply has no answer to add" + blockedText($reply));
@@ -278,7 +278,7 @@ export func addReply(req as json.Value, reply as json.Value) {
  * @example
  *   $req = gemini.withConfig($req, "maxOutputTokens", json.decode("1024"));
  */
-export func withConfig(req as json.Value, name as string, value as json.Value) {
+export func withConfig(req as json.Value, name as string, value as json.Value) as json.Value {
     requestModel($req);
     if (not regex.matches(FIELD_FORM, $name)) {
         fail("a generationConfig field is a camelCase name, got " + shown($name));
@@ -300,7 +300,7 @@ export func withConfig(req as json.Value, name as string, value as json.Value) {
  * @example
  *   $req = gemini.withJsonSchema($req, json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
  */
-export func withJsonSchema(req as json.Value, schema as json.Value) {
+export func withJsonSchema(req as json.Value, schema as json.Value) as json.Value {
     if (json.typeOf($schema) != "map") {
         fail("a JSON Schema is an object");
     }
@@ -323,7 +323,7 @@ export func withJsonSchema(req as json.Value, schema as json.Value) {
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the level is not one of them
  */
-export func withThinkingLevel(req as json.Value, level as string) {
+export func withThinkingLevel(req as json.Value, level as string) as json.Value {
     def l as string init strings.lower($level);
     if (not lists.contains(THINKING_LEVELS, $l)) {
         fail("a thinking level is minimal, low, medium, high or xhigh, got " + shown($level));
@@ -344,7 +344,7 @@ export func withThinkingLevel(req as json.Value, level as string) {
  * @param tokens {int} -1 for dynamic, 0 to turn thinking off where the model allows, else up to 32768 (2.5 Pro's most; 2.5 Flash takes up to 24576)
  * @return {json.Value} the request
  */
-export func withThinkingBudget(req as json.Value, tokens as int) {
+export func withThinkingBudget(req as json.Value, tokens as int) as json.Value {
     checkRange($tokens, -1, 32768, "the thinking budget");
     $req = thinkingConfig($req);
     if (json.has($req, "/generationConfig/thinkingConfig/thinkingLevel")) {
@@ -361,7 +361,7 @@ export func withThinkingBudget(req as json.Value, tokens as int) {
  * @param wanted {bool} whether to include them
  * @return {json.Value} the request
  */
-export func withThoughts(req as json.Value, wanted as bool) {
+export func withThoughts(req as json.Value, wanted as bool) as json.Value {
     $req = thinkingConfig($req);
     return json.set($req, "/generationConfig/thinkingConfig/includeThoughts", $wanted);
 }
@@ -389,7 +389,7 @@ func thinkingConfig(req as json.Value) {
  * @example
  *   $req = gemini.withSafety($req, "HARM_CATEGORY_DANGEROUS_CONTENT", "BLOCK_ONLY_HIGH");
  */
-export func withSafety(req as json.Value, category as string, threshold as string) {
+export func withSafety(req as json.Value, category as string, threshold as string) as json.Value {
     requestModel($req);
     if (not regex.matches('^HARM_CATEGORY_[A-Z]+(_[A-Z]+)*$', $category)) {
         fail("a harm category is HARM_CATEGORY_<NAME>, got " + shown($category));
@@ -420,7 +420,7 @@ export func withSafety(req as json.Value, category as string, threshold as strin
  * @param name {string} `cachedContents/<id>` or the bare id
  * @return {json.Value} the request
  */
-export func withCachedContent(req as json.Value, name as string) {
+export func withCachedContent(req as json.Value, name as string) as json.Value {
     requestModel($req);
     return json.set($req, "/cachedContent", resourceName("cachedContents", $name));
 }
@@ -440,7 +440,7 @@ export func withCachedContent(req as json.Value, name as string) {
  *   def reply as json.Value init gemini.chat($c, $req);
  *   io.printf("%s\n", gemini.text($reply));
  */
-export func chat(c as Client, req as json.Value) {
+export func chat(c as Client, req as json.Value) as json.Value {
     def name as string init requestModel($req);
     def what as string init "generateContent " + $name;
     def reply as json.Value init apiRequest(
@@ -464,7 +464,7 @@ export func chat(c as Client, req as json.Value) {
  * @return {int} the total
  * @throws {GeminiError} kind "gemini" when the request is malformed or the API refuses it
  */
-export func countTokens(c as Client, req as json.Value) {
+export func countTokens(c as Client, req as json.Value) as int {
     def name as string init requestModel($req);
     def body as json.Value init json.map({"generateContentRequest": $req});
     def v as json.Value init apiRequest(
@@ -484,7 +484,7 @@ export func countTokens(c as Client, req as json.Value) {
  * @param reply {json.Value} a reply of `chat`
  * @return {string} such as `SAFETY`, `PROHIBITED_CONTENT` or `RECITATION`; `""` when nothing was blocked
  */
-export func blockReason(reply as json.Value) {
+export func blockReason(reply as json.Value) as string {
     def prompt as string init textAt($reply, "/promptFeedback/blockReason");
     if ($prompt != "") {
         return $prompt;
@@ -583,7 +583,7 @@ func partTexts(reply as json.Value, thought as bool) {
  * @example
  *   io.printf("%s\n", gemini.text($reply));
  */
-export func text(reply as json.Value) {
+export func text(reply as json.Value) as string {
     checkAnswered($reply);
     if (json.typeOf($reply, "/candidates/0") != "map") {
         fail("the reply has no candidate");
@@ -597,7 +597,7 @@ export func text(reply as json.Value) {
  * @param reply {json.Value} a reply of `chat`
  * @return {string} the summaries, `""` when there are none
  */
-export func thoughts(reply as json.Value) {
+export func thoughts(reply as json.Value) as string {
     return partTexts($reply, true);
 }
 
@@ -609,7 +609,7 @@ export func thoughts(reply as json.Value) {
  * @return {json.Value} the document
  * @throws {GeminiError} kind "gemini.blocked" as `text`; kind "gemini" when the text is not JSON (a `MAX_TOKENS` finish cuts it short)
  */
-export func textJson(reply as json.Value) {
+export func textJson(reply as json.Value) as json.Value {
     def t as string init text($reply);
     try {
         return json.decode($t);
@@ -628,7 +628,7 @@ export func textJson(reply as json.Value) {
  * @param reply {json.Value} a reply of `chat`
  * @return {string} such as `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `MALFORMED_FUNCTION_CALL`; `""` without a candidate
  */
-export func finishReason(reply as json.Value) {
+export func finishReason(reply as json.Value) as string {
     return textAt($reply, "/candidates/0/finishReason");
 }
 
@@ -638,7 +638,7 @@ export func finishReason(reply as json.Value) {
  * @param reply {json.Value} a reply of `chat`
  * @return {Usage} the counts
  */
-export func usage(reply as json.Value) {
+export func usage(reply as json.Value) as Usage {
     def u as Usage init Usage{
         inputTokens: intAt($reply, "/usageMetadata/promptTokenCount"),
         outputTokens: intAt($reply, "/usageMetadata/candidatesTokenCount"),

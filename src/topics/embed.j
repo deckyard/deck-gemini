@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # gemini - embed: text embeddings, one (`embedContent`) or many
 # (`batchEmbedContents`, in batches). Spliced into gemini.j via include.
@@ -94,7 +94,7 @@ export func embed(
     model as string,
     text as string,
     taskType as string,
-    dimensions as int) {
+    dimensions as int) as list of float {
     def name as string init modelName($model);
     checkEmbed($taskType, $dimensions);
     def what as string init "embedContent " + $name;
@@ -124,7 +124,7 @@ export func embedMany(
     model as string,
     texts as list of string,
     taskType as string,
-    dimensions as int) {
+    dimensions as int) as list of list of float {
     def name as string init modelName($model);
     checkEmbed($taskType, $dimensions);
     def what as string init "batchEmbedContents " + $name;
