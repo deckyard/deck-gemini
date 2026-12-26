@@ -40,7 +40,8 @@ func testEmbed() {
     testing.assertEqual(len($plain), 4);
     testing.assertEqual(
         json.encode(seenBody($seen[0])),
-        '{"content":{"parts":[{"text":"What is the meaning of life?"}]},"taskType":"SEMANTIC_SIMILARITY","outputDimensionality":768}');
+        '{"content":{"parts":[{"text":"What is the meaning of life?"}]},' +
+            '"taskType":"SEMANTIC_SIMILARITY","outputDimensionality":768}');
     testing.assertEqual(json.encode(seenBody($seen[1])), '{"content":{"parts":[{"text":"x"}]}}');
     try {
         embed($c, "gemini-embedding-001", "x", "semantic", 0);
@@ -98,9 +99,24 @@ func testEmbedManyBatches() {
     testing.assertEqual(json.length($first, "/requests"), 100);
     testing.assertEqual(
         json.encode(json.get($first, "/requests/0")),
-        '{"model":"models/gemini-embedding-001","content":{"parts":[{"text":"text 0"}]},"taskType":"RETRIEVAL_DOCUMENT"}');
+        '{"model":"models/gemini-embedding-001","content":{"parts":[{"text":"text 0"}]},' +
+            '"taskType":"RETRIEVAL_DOCUMENT"}');
     testing.assertEqual(json.length(seenBody($seen[1]), "/requests"), 50);
     testing.assertEqual(
         json.asString(seenBody($seen[1]), "/requests/49/content/parts/0/text"),
         "text 149");
+}
+
+func testEmbedRefusesWhatIsNoNumber() {
+    def f as Fake init startFake({
+        "POST /v1beta/models/m:embedContent": answer(200, '{"embedding":{"values":[1,null]}}')
+    });
+    try {
+        embed(fakeClient($f), "m", "a", "", 0);
+        missed("a null in a vector");
+    } catch (e) {
+        testing.assertEqual($e.kind, "gemini");
+        testing.assertContains($e.message, "holds something else than numbers");
+    }
+    stopFake($f);
 }

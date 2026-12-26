@@ -15,10 +15,16 @@ export def const API_VERSION as string init "v1beta";
 /** How long one request may take, in milliseconds: 5 minutes, for long generations. */
 export def const DEFAULT_TIMEOUT_MS as int init 300000;
 
-/** How many times a 408, 409, 429 or 5xx answer, or a network failure before the request was sent, is retried. */
+/**
+ * How many times a 408, 409, 429 or 5xx answer, or a network failure before the request was sent,
+ * is retried.
+ */
 export def const DEFAULT_RETRIES as int init 3;
 
-/** The wait before the first retry when the server names none, in milliseconds; it doubles per retry. */
+/**
+ * The wait before the first retry when the server names none, in milliseconds; it doubles per
+ * retry.
+ */
 export def const DEFAULT_BACKOFF_MS as int init 1000;
 
 /** The largest reply read, in bytes: 32 MiB. */
@@ -27,7 +33,9 @@ export def const DEFAULT_MAX_BYTES as int init 33554432;
 /** The longest wait a retry takes; a server asking for more is not retried, in milliseconds. */
 export def const MAX_RETRY_WAIT_MS as int init 60000;
 
-/** The largest JSON request sent, in bytes: Google's 100 MB; larger media goes through `uploadFile`. */
+/**
+ * The largest JSON request sent, in bytes: Google's 100 MB; larger media goes through `uploadFile`.
+ */
 export def const MAX_REQUEST_BYTES as int init 100000000;
 
 /** The most pages a listing reads. */
@@ -44,13 +52,15 @@ def const MAX_LIMIT_HEADERS as int init 32;
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}' +
+    '\x{2060}-\x{2069}\x{feff}]';
 
 # an API key: printable ASCII without spaces, so it cannot break a header
 def const KEY_FORM as string init '^[\x21-\x7e]+$';
 
 # a model: `models/<id>`, `tunedModels/<id>` or a bare id
-def const MODEL_FORM as string init '^((models|tunedModels)/)?[a-z0-9]([a-z0-9.-]{0,126}[a-z0-9])?$';
+def const MODEL_FORM as string init '^((models|tunedModels)/)?' +
+    '[a-z0-9]([a-z0-9.-]{0,126}[a-z0-9])?$';
 
 # a resource id below `files/` or `cachedContents/`
 def const RESOURCE_ID as string init '^[a-z0-9]([a-z0-9-]{0,126}[a-z0-9])?$';
@@ -65,13 +75,17 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * @field apiKey {string} the key sent in `x-goog-api-key`
  * @field baseUrl {string} the server's URL without a trailing slash, the API version not included
  * @field tls {net.TLSOptions} certificate checks for an `https` URL
- * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then crosses the network in clear)
+ * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the key then
+ *   crosses the network in clear)
  * @field timeoutMs {int} how long one request may take
- * @field retries {int} how many times a 408, 409, 429 or 5xx answer, or a network failure before the request was sent, is retried
+ * @field retries {int} how many times a 408, 409, 429 or 5xx answer, or a network failure before
+ *   the request was sent, is retried
  * @field backoffMs {int} the wait before the first retry when the server names none
  * @field maxBytes {int} the largest reply read
- * @field maxToolInput {int} the largest arguments of a function call the tool loop hands to a handler, in bytes as JSON
- * @field uploadTimeoutMs {int} the deadline of an upload's data step; 0 for 5 minutes plus 1 minute per 100 MB
+ * @field maxToolInput {int} the largest arguments of a function call the tool loop hands to a
+ *   handler, in bytes as JSON
+ * @field uploadTimeoutMs {int} the deadline of an upload's data step; 0 for 5 minutes plus 1 minute
+ *   per 100 MB
  */
 export def struct Client {
     apiKey as string,
@@ -95,7 +109,8 @@ export def struct Client {
  * @field version {string} its version
  * @field inputTokenLimit {int} the most input tokens
  * @field outputTokenLimit {int} the most output tokens
- * @field methods {list of string} the supported generation methods, such as `generateContent`, `countTokens`, `embedContent`, `createCachedContent`
+ * @field methods {list of string} the supported generation methods, such as `generateContent`,
+ *   `countTokens`, `embedContent`, `createCachedContent`
  * @field thinking {bool} whether it thinks
  */
 export def struct ModelInfo {
@@ -119,13 +134,24 @@ export def struct ModelInfo {
  * "timeout", "net", "closed", "cancelled").
  *
  * @field kind {string} "gemini" or "gemini.blocked"
- * @field message {string} `gemini: <request>: <why> (HTTP <status> <googleStatus>)`; never the API key
- * @field status {int} the HTTP status (Google's `error.code`); 0 when no request was answered; 200 for a blocked reply
- * @field googleStatus {string} Google's error status name, such as `INVALID_ARGUMENT`, `PERMISSION_DENIED`, `NOT_FOUND`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`; `""` when there is none (always for a blocked reply)
- * @field reason {string} the `reason` of a `google.rpc.ErrorInfo` detail, such as `API_KEY_INVALID`; `PROMPT_BLOCKED` or `RESPONSE_BLOCKED` for a blocked reply; `""` when there is none
- * @field blockReason {string} for a blocked reply (kind "gemini.blocked") the prompt's `blockReason` or the finish reason, such as `SAFETY`, `RECITATION` or `PROHIBITED_CONTENT`; `""` otherwise
- * @field retryAfterMs {int} how long the server asked to wait (`retry-after-ms`, `retry-after` or `RetryInfo.retryDelay`), in milliseconds, at most 1e12; 0 when it named no wait
- * @field limits {map of string to string} the answer's rate-limit headers, names lower-cased (`x-ratelimit-*`, `retry-after`, `retry-after-ms`), at most 32, values cleaned; empty when it sent none or there was no answer
+ * @field message {string} `gemini: <request>: <why> (HTTP <status> <googleStatus>)`; never the API
+ *   key
+ * @field status {int} the HTTP status (Google's `error.code`); 0 when no request was answered; 200
+ *   for a blocked reply
+ * @field googleStatus {string} Google's error status name, such as `INVALID_ARGUMENT`,
+ *   `PERMISSION_DENIED`, `NOT_FOUND`, `RESOURCE_EXHAUSTED`, `UNAVAILABLE`; `""` when there is none
+ *   (always for a blocked reply)
+ * @field reason {string} the `reason` of a `google.rpc.ErrorInfo` detail, such as
+ *   `API_KEY_INVALID`; `PROMPT_BLOCKED` or `RESPONSE_BLOCKED` for a blocked reply; `""` when there
+ *   is none
+ * @field blockReason {string} for a blocked reply (kind "gemini.blocked") the prompt's
+ *   `blockReason` or the finish reason, such as `SAFETY`, `RECITATION` or `PROHIBITED_CONTENT`;
+ *   `""` otherwise
+ * @field retryAfterMs {int} how long the server asked to wait (`retry-after-ms`, `retry-after` or
+ *   `RetryInfo.retryDelay`), in milliseconds, at most 1e12; 0 when it named no wait
+ * @field limits {map of string to string} the answer's rate-limit headers, names lower-cased
+ *   (`x-ratelimit-*`, `retry-after`, `retry-after-ms`), at most 32, values cleaned; empty when it
+ *   sent none or there was no answer
  */
 export def struct GeminiError {
     kind as string,
@@ -211,6 +237,26 @@ func redacted(c as Client, s as string, most as int) {
 }
 
 /**
+ * A URL quoted for an error message, without what may be a secret: the
+ * user and password before the host, and the query.
+ *
+ * @param url {string} the URL
+ * @return {string} the URL in double quotes, those parts as `***`
+ */
+func shownUrl(url as string) {
+    def text as string init $url;
+    def at as int init strings.lastIndexOf($text, "@");
+    if ($at >= 0) {
+        $text = "***@" + $text[$at + 1..];
+    }
+    def query as int init strings.indexOf($text, "?");
+    if ($query >= 0) {
+        $text = $text[..$query] + "?***";
+    }
+    return shown($text);
+}
+
+/**
  * Refuse an int outside a range.
  *
  * @param value {int} the value
@@ -261,13 +307,16 @@ export func client(apiKey as string) as Client {
  */
 func checkUrlForm(baseUrl as string) {
     def m as regex.Match init regex.find(
-        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*$',
+        '^(https?)://(\[[0-9A-Fa-f:.]+\]|' +
+            '[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)' +
+            '(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*$',
         $baseUrl);
     if ($m.start < 0 or regex.matches('/\.+(/|$)', $baseUrl) or
         ($m.groups[6] != "" and
         (convert.toInt($m.groups[6]) < 1 or convert.toInt($m.groups[6]) > 65535))) {
-        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535, the path plain segments, got " +
-            shown($baseUrl));
+        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535," +
+            " the path plain segments, got " +
+            shownUrl($baseUrl));
     }
     return $m;
 }
@@ -295,9 +344,11 @@ func checkUrl(c as Client) {
  * or `withPlainHttp` allows it.
  *
  * @param c {Client} the client
- * @param baseUrl {string} the URL, such as `https://gemini-proxy.example.org` or `http://127.0.0.1:8080`
+ * @param baseUrl {string} the URL, such as `https://gemini-proxy.example.org` or
+ *   `http://127.0.0.1:8080`
  * @return {Client} the client
- * @throws {GeminiError} kind "gemini" when the URL is not an absolute http(s) URL without query or fragment
+ * @throws {GeminiError} kind "gemini" when the URL is not an absolute http(s) URL without query or
+ *   fragment
  */
 export func withBaseUrl(c as Client, baseUrl as string) as Client {
     def base as string init $baseUrl;
@@ -443,7 +494,8 @@ func apiUrl(c as Client, path as string) {
  */
 func modelName(model as string) {
     if (not regex.matches(MODEL_FORM, $model)) {
-        fail("a model is an id such as gemini-3.8-flash, optionally after models/ or tunedModels/, got " +
+        fail("a model is an id such as gemini-3.8-flash," +
+            " optionally after models/ or tunedModels/, got " +
             shown($model));
     }
     if (strings.contains($model, "/")) {
@@ -477,7 +529,8 @@ func resourceName(collection as string, name as string) {
  * @field response {http.BytesResponse} the answer, any status; empty when `failure` is set
  * @field failure {string} why no answer was read, `""` when one was
  * @field closed {bool} whether the server closed the connection mid-answer (kind "closed")
- * @field dropped {bool} whether the network failed before the whole request was sent (a `net.NetError` with `sent` false): the one failure worth another try
+ * @field dropped {bool} whether the network failed before the whole request was sent (a
+ *   `net.NetError` with `sent` false): the one failure worth another try
  * @field isNet {bool} whether the failure is a `net.NetError`, passed on as it is
  * @field netError {net.NetError} that error, when `isNet`
  */
@@ -671,7 +724,8 @@ func exchangeRaw(
  * @return {bool} whether to retry
  */
 func retryable(status as int) {
-    return $status == 408 or $status == 409 or $status == 429 or ($status >= 500 and $status <= 599);
+    return $status == 408 or $status == 409 or $status == 429 or
+        ($status >= 500 and $status <= 599);
 }
 
 /**
@@ -778,7 +832,8 @@ func backoffWait(c as Client, attempt as int) {
  *
  * @param digits {string} the header's value
  * @param scale {int} 1 for milliseconds, 1000 for seconds
- * @return {int} milliseconds, 0 when it is not a count; a count too long to read is the longest wait
+ * @return {int} milliseconds, 0 when it is not a count; a count too long to read is the longest
+ *   wait
  */
 func countWait(digits as string, scale as int) {
     if (regex.matches('^[0-9]{1,9}$', $digits)) {
@@ -955,11 +1010,12 @@ func checkStatus(c as Client, r as http.BytesResponse, what as string) {
 /**
  * A response body as JSON.
  *
+ * @param c {Client} the client, whose key is hidden in the message
  * @param r {http.BytesResponse} the response
  * @param what {string} the request, for messages
  * @return {json.Value} the body, an empty object when empty
  */
-func jsonBody(r as http.BytesResponse, what as string) {
+func jsonBody(c as Client, r as http.BytesResponse, what as string) {
     def text as string init "";
     try {
         $text = encoding.decode("utf-8", $r.body);
@@ -976,7 +1032,7 @@ func jsonBody(r as http.BytesResponse, what as string) {
             # json's nesting and node caps: a generic kind, passed on
             throw $e;
         }
-        fail($what + ": the reply is not JSON: " + shown($text));
+        fail($what + ": the reply is not JSON: \"" + redacted($c, $text, 200) + "\"");
     }
 }
 
@@ -1010,7 +1066,7 @@ func apiRequest(c as Client, method as string, path as string, body as string, w
  */
 func replyJson(c as Client, r as http.BytesResponse, what as string) {
     checkStatus($c, $r, $what);
-    return jsonBody($r, $what);
+    return jsonBody($c, $r, $what);
 }
 
 /**
@@ -1050,7 +1106,11 @@ func intAt(v as json.Value, ptr as string) {
     if ($t != "int") {
         fail(shown($ptr) + " is a " + $t + ", not an integer");
     }
-    return json.asInt($v, $ptr);
+    try {
+        return json.asInt($v, $ptr);
+    } catch (e) {
+        fail(shown($ptr) + " is an integer past 64 bits");
+    }
 }
 
 /**
@@ -1103,7 +1163,8 @@ func textsAt(v as json.Value, ptr as string) {
  * @param most {int} the most pages read, such as `MAX_PAGES`
  * @param what {string} the request, for messages
  * @return {list of json.Value} the items
- * @throws {Error} kind "limit" after `most` pages, or when the pages together are over the reply cap
+ * @throws {Error} kind "limit" after `most` pages, or when the pages together are over the reply
+ *   cap
  */
 func pages(
     c as Client,
@@ -1175,7 +1236,8 @@ func modelFrom(v as json.Value) {
  * @param c {Client} the client
  * @return {list of ModelInfo} the models
  * @throws {GeminiError} kind "gemini" when the API refuses
- * @throws {Error} kind "limit" after `MAX_PAGES` pages, or when they are over the reply cap together
+ * @throws {Error} kind "limit" after `MAX_PAGES` pages, or when they are over the reply cap
+ *   together
  * @example
  *   for (def m in gemini.models($c)) {
  *       io.printf("%s %d\n", $m.name, $m.inputTokenLimit);
@@ -1195,7 +1257,8 @@ export func models(c as Client) as list of ModelInfo {
  * @param c {Client} the client
  * @param name {string} such as `gemini-3.8-flash` or `models/gemini-3.8-flash`
  * @return {ModelInfo} the model
- * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 for an unknown model)
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 for an
+ *   unknown model)
  */
 export func model(c as Client, name as string) as ModelInfo {
     def path as string init modelName($name);
@@ -1207,10 +1270,13 @@ export func model(c as Client, name as string) as ModelInfo {
  *
  * @param c {Client} the client
  * @param method {string} `GET`, `POST`, `PATCH` or `DELETE`
- * @param path {string} the path below the API version, such as `/models/gemini-3.8-flash:batchGenerateContent` or `/batches/<id>`, with any query after `?`, its values percent-encoded by the caller (`uri.encode`)
+ * @param path {string} the path below the API version, such as
+ *   `/models/gemini-3.8-flash:batchGenerateContent` or `/batches/<id>`, with any query after `?`,
+ *   its values percent-encoded by the caller (`uri.encode`)
  * @param body {json.Value} the body, JSON `null` for none
  * @return {json.Value} the reply, an empty object when it has no body
- * @throws {GeminiError} kind "gemini" when the method, path or query is malformed, or the API refuses
+ * @throws {GeminiError} kind "gemini" when the method, path or query is malformed, or the API
+ *   refuses
  * @example
  *   def ops as json.Value init gemini.call($c, "GET", "/batches?pageSize=10", json.decode("null"));
  */
@@ -1231,7 +1297,8 @@ export func call(c as Client, method as string, path as string, body as json.Val
     }
     if ($at >= 0 and
         not regex.matches(
-        '^[A-Za-z][A-Za-z0-9_.]*=([A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*(&[A-Za-z][A-Za-z0-9_.]*=([A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*)*$',
+        '^[A-Za-z][A-Za-z0-9_.]*=([A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*' +
+            '(&[A-Za-z][A-Za-z0-9_.]*=([A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})*)*$',
         $query)) {
         fail("a query is name=value pairs joined by &, each value percent-encoded, got " +
             shown($path));

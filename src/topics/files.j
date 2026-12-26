@@ -9,7 +9,10 @@
 /** The largest file `uploadFile` sends, in bytes: Google's 2 GB. */
 export def const MAX_FILE_BYTES as int init 2000000000;
 
-/** The most pages `files` reads, 100 files each: up to 100,000 files (the reply cap still bounds them all together). */
+/**
+ * The most pages `files` reads, 100 files each: up to 100,000 files (the reply cap still bounds
+ * them all together).
+ */
 export def const MAX_FILE_PAGES as int init 1000;
 
 /**
@@ -93,11 +96,14 @@ func uploadDeadline(c as Client, size as int) {
  * @param mimeType {string} such as `video/mp4` or `application/pdf`
  * @param displayName {string} a name for people, at most 512 characters, `""` for none
  * @return {FileInfo} the file; use its `uri` in `filePart`
- * @throws {GeminiError} kind "gemini" when an argument is malformed, the API refuses, or the upload URL is missing or on another server
+ * @throws {GeminiError} kind "gemini" when an argument is malformed, the API refuses, or the upload
+ *   URL is missing or on another server
  * @throws {Error} kind "limit" when the media is over `MAX_FILE_BYTES`
  * @example
- *   def f as gemini.FileInfo init gemini.uploadFile($c, fs.readBytes("talk.mp3"), "audio/mpeg", "talk");
- *   $req = gemini.addParts($req, "user", [gemini.textPart("Summarise this."), gemini.filePart($f.mimeType, $f.uri)]);
+ *   def f as gemini.FileInfo init gemini.uploadFile($c, fs.readBytes("talk.mp3"), "audio/mpeg",
+ *       "talk");
+ *   $req = gemini.addParts($req, "user",
+ *       [gemini.textPart("Summarise this."), gemini.filePart($f.mimeType, $f.uri)]);
  */
 export func uploadFile(
     c as Client,
@@ -138,7 +144,8 @@ export func uploadFile(
         $url = strings.trim($start.headers["x-goog-upload-url"]);
     }
     def origin as regex.Match init regex.find('^https?://[^/]+', $c.baseUrl);
-    if (not strings.startsWith($url, $origin.text + "/") or regex.matches('[\x00-\x20\x7f]', $url)) {
+    if (not strings.startsWith($url, $origin.text + "/") or
+        regex.matches('[\x00-\x20\x7f]', $url)) {
         fail($what + ": the server sent no upload URL on its own origin");
     }
     def r as http.BytesResponse init exchangeRaw(
@@ -150,7 +157,7 @@ export func uploadFile(
         uploadDeadline($c, len($data)),
         $what);
     checkStatus($c, $r, $what);
-    def v as json.Value init jsonBody($r, $what);
+    def v as json.Value init jsonBody($c, $r, $what);
     if (json.typeOf($v, "/file") != "map") {
         fail($what + ": the reply holds no file");
     }
@@ -163,7 +170,8 @@ export func uploadFile(
  * @param c {Client} the client
  * @param name {string} `files/<id>` or the bare id
  * @return {FileInfo} the file
- * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once deleted or expired)
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once
+ *   deleted or expired)
  */
 export func file(c as Client, name as string) as FileInfo {
     def n as string init resourceName("files", $name);
@@ -176,7 +184,8 @@ export func file(c as Client, name as string) as FileInfo {
  * @param c {Client} the client
  * @return {list of FileInfo} the files
  * @throws {GeminiError} kind "gemini" when the API refuses
- * @throws {Error} kind "limit" after `MAX_FILE_PAGES` pages, or when they are over the reply cap together
+ * @throws {Error} kind "limit" after `MAX_FILE_PAGES` pages, or when they are over the reply cap
+ *   together
  */
 export func files(c as Client) as list of FileInfo {
     def out as list of FileInfo init [];
@@ -192,7 +201,8 @@ export func files(c as Client) as list of FileInfo {
  * @param c {Client} the client
  * @param name {string} `files/<id>` or the bare id
  * @return {null} nothing
- * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 when it is gone)
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 when it is
+ *   gone)
  */
 export func deleteFile(c as Client, name as string) as null {
     def n as string init resourceName("files", $name);
@@ -214,8 +224,12 @@ export func waitForFile(c as Client, name as string, timeoutMs as int) as FileIn
     checkRange($timeoutMs, 1000, 3600000, "the wait");
     def deadline as time.Time init time.add(time.now(), time.fromMilliseconds($timeoutMs));
     def pause as int init 500;
+    def poller as Client init $c;
     while (true) {
-        def f as FileInfo init file($c, $name);
+        # a poll may take no longer than the time left (at least 1 s)
+        def left as int init time.unixMilliseconds($deadline) - time.unixMilliseconds(time.now());
+        $poller.timeoutMs = math.min($c.timeoutMs, math.max(1000, $left));
+        def f as FileInfo init file($poller, $name);
         if ($f.state == "ACTIVE") {
             return $f;
         }

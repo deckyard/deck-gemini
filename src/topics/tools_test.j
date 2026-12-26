@@ -7,13 +7,25 @@
 
 # turn 1: two calls in parallel, the signature on the first only, after a
 # thought summary
-def const PARALLEL as string init '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Two cities: call both.", "thought": true}, {"functionCall": {"id": "call-paris", "name": "getWeather", "args": {"city": "Paris"}}, "thoughtSignature": "c2lnLXBhcmFsbGVs"}, {"functionCall": {"id": "call-london", "name": "getWeather", "args": {"city": "London"}}}]}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 70, "candidatesTokenCount": 30, "thoughtsTokenCount": 25, "totalTokenCount": 125}, "modelVersion": "gemini-3.8-flash"}';
+def const PARALLEL as string init '{"candidates": [{"content": {"role": "model",' +
+    ' "parts": [{"text": "Two cities: call both.", "thought": true},' +
+    ' {"functionCall": {"id": "call-paris", "name": "getWeather", "args": {"city": "Paris"}},' +
+    ' "thoughtSignature": "c2lnLXBhcmFsbGVs"}, {"functionCall": {"id": "call-london",' +
+    ' "name": "getWeather", "args": {"city": "London"}}}]}, "finishReason": "STOP", "index": 0}],' +
+    ' "usageMetadata": {"promptTokenCount": 70, "candidatesTokenCount": 30,' +
+    ' "thoughtsTokenCount": 25, "totalTokenCount": 125}, "modelVersion": "gemini-3.8-flash"}';
 
 # turn 2: one call that depends on the results, with its own signature
-def const SEQUENTIAL as string init '{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"id": "call-convert", "name": "toFahrenheit", "args": {"celsius": 21}}, "thoughtSignature": "c2lnLXNlcXVlbnRpYWw="}]}, "finishReason": "STOP", "index": 0}], "modelVersion": "gemini-3.8-flash"}';
+def const SEQUENTIAL as string init '{"candidates": [{"content": {"role": "model",' +
+    ' "parts": [{"functionCall": {"id": "call-convert", "name": "toFahrenheit",' +
+    ' "args": {"celsius": 21}}, "thoughtSignature": "c2lnLXNlcXVlbnRpYWw="}]},' +
+    ' "finishReason": "STOP", "index": 0}], "modelVersion": "gemini-3.8-flash"}';
 
 # turn 3: the answer
-def const ANSWERED as string init '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Paris and London are both 21 C (69.8 F).", "thoughtSignature": "c2lnLWZpbmFs"}]}, "finishReason": "STOP", "index": 0}], "modelVersion": "gemini-3.8-flash"}';
+def const ANSWERED as string init '{"candidates": [{"content": {"role": "model",' +
+    ' "parts": [{"text": "Paris and London are both 21 C (69.8 F).",' +
+    ' "thoughtSignature": "c2lnLWZpbmFs"}]}, "finishReason": "STOP", "index": 0}],' +
+    ' "modelVersion": "gemini-3.8-flash"}';
 
 /**
  * The tools of the tests.
@@ -101,7 +113,8 @@ func testToolsAndModes() {
         [tool("later", "", json.decode("null")), tool("soon", "", json.decode("null"))]);
     testing.assertEqual(
         json.encode(json.get($req, "/tools")),
-        '[{"googleSearch":{}},{"functionDeclarations":[{"name":"now","description":"The time."},{"name":"later","description":""},{"name":"soon","description":""}]}]');
+        '[{"googleSearch":{}},{"functionDeclarations":[{"name":"now","description":"The time."},' +
+            '{"name":"later","description":""},{"name":"soon","description":""}]}]');
     testing.assertEqual(
         json.encode(json.get(addTool(newRequest("gemini-3.8-flash"), $d), "/tools")),
         '[{"functionDeclarations":[{"name":"now","description":"The time."}]}]');
@@ -142,7 +155,8 @@ func testToolCallsAndResults() {
     testing.assertEqual(len(toolCalls(json.decode(ANSWERED))), 0);
     # a call without args or id (Gemini 2.5)
     def old as list of ToolCall init toolCalls(json.decode(
-        '{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": "now"}}]}}]}'));
+        '{"candidates": [{"content": {"role": "model",' +
+            ' "parts": [{"functionCall": {"name": "now"}}]}}]}'));
     testing.assertEqual($old[0].id, "");
     testing.assertEqual(json.encode($old[0].input), '{}');
     def req as json.Value init addToolResults(
@@ -151,7 +165,8 @@ func testToolCallsAndResults() {
         [json.decode('"12:00"')]);
     testing.assertEqual(
         json.encode(json.get($req, "/contents/0")),
-        '{"role":"user","parts":[{"functionResponse":{"name":"now","response":{"result":"12:00"}}}]}');
+        '{"role":"user","parts":[{"functionResponse":{"name":"now",' +
+            '"response":{"result":"12:00"}}}]}');
     # an error result is an object, sent as the response unwrapped
     testing.assertEqual(json.encode(toolError("no clock")), '{"error":"no clock"}');
     testing.assertEqual(
@@ -166,7 +181,8 @@ func testToolCallsAndResults() {
         testing.assertContains($e.message, "2 calls but 1 results");
     }
     try {
-        toolCalls(json.decode('{"candidates": [{"content": {"parts": [{"functionCall": {"args": {}}}]}}]}'));
+        toolCalls(json.decode('{"candidates": [{"content": {"parts": [{"functionCall": {"args": ' +
+            '{}}}]}}]}'));
         missed("no name");
     } catch (e) {
         testing.assertContains($e.message, "has no name");
@@ -197,7 +213,9 @@ func testToolLoopKeepsSignaturesAndOrder() {
         json.get(json.decode(PARALLEL), "/candidates/0/content"));
     testing.assertEqual(
         json.encode(json.get($second, "/contents/2")),
-        '{"role":"user","parts":[{"functionResponse":{"id":"call-paris","name":"getWeather","response":{"city":"Paris","celsius":21}}},{"functionResponse":{"id":"call-london","name":"getWeather","response":{"city":"London","celsius":21}}}]}');
+        '{"role":"user","parts":[{"functionResponse":{"id":"call-paris","name":"getWeather",' +
+            '"response":{"city":"Paris","celsius":21}}},{"functionResponse":{"id":"call-london",' +
+            '"name":"getWeather","response":{"city":"London","celsius":21}}}]}');
     testing.assertTrue(json.has($second, "/tools/0/functionDeclarations/1"));
     # the third: everything before, the sequential call with its signature,
     # its result wrapped
@@ -211,7 +229,8 @@ func testToolLoopKeepsSignaturesAndOrder() {
         "c2lnLXNlcXVlbnRpYWw=");
     testing.assertEqual(
         json.encode(json.get($third, "/contents/4/parts/0")),
-        '{"functionResponse":{"id":"call-convert","name":"toFahrenheit","response":{"result":69.8}}}');
+        '{"functionResponse":{"id":"call-convert","name":"toFahrenheit",' +
+            '"response":{"result":69.8}}}');
     # the run's request goes on: it ends with the answer
     testing.assertEqual(json.length($run.request, "/contents"), 6);
     testing.assertEqual(
@@ -294,7 +313,10 @@ func testToolRunSumsUsage() {
 }
 
 # the arguments of a call over a 1024-byte cap
-def const OVERSIZED as string init '{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"id": "call-big", "name": "getWeather", "args": {"city": "CITYHERE"}}, "thoughtSignature": "c2lnLWJpZw=="}]}, "finishReason": "STOP", "index": 0}]}';
+def const OVERSIZED as string init '{"candidates": [{"content": {"role": "model",' +
+    ' "parts": [{"functionCall": {"id": "call-big", "name": "getWeather",' +
+    ' "args": {"city": "CITYHERE"}}, "thoughtSignature": "c2lnLWJpZw=="}]},' +
+    ' "finishReason": "STOP", "index": 0}]}';
 
 func testToolInputCap() {
     def f as Fake init startFake({

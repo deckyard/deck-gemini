@@ -54,7 +54,8 @@ func checkEmbed(taskType as string, dimensions as int) {
  * @param v {json.Value} the reply
  * @param ptr {string} the pointer to the `values` list
  * @param what {string} the request, for messages
- * @param ptrs {list of string} `/0`, `/1`, ... built once by the caller; reading by them saves building a pointer per number (a quarter of the time)
+ * @param ptrs {list of string} `/0`, `/1`, ... built once by the caller; reading by them saves
+ *   building a pointer per number (a quarter of the time)
  * @return {list of float} the values
  */
 func valuesAt(v as json.Value, ptr as string, what as string, ptrs as list of string) {
@@ -64,14 +65,21 @@ func valuesAt(v as json.Value, ptr as string, what as string, ptrs as list of st
     def values as json.Value init json.get($v, $ptr);
     def n as int init json.length($values);
     def out as list of float init [];
-    if ($n <= len($ptrs)) {
-        for (def i in 0..$n) {
-            $out[] = json.asFloat($values, $ptrs[$i]);
+    try {
+        if ($n <= len($ptrs)) {
+            for (def i in 0..$n) {
+                $out[] = json.asFloat($values, $ptrs[$i]);
+            }
+        } else {
+            for (def i in 0..$n) {
+                $out[] = json.asFloat($values, "/" + convert.toString($i));
+            }
         }
-        return $out;
-    }
-    for (def i in 0..$n) {
-        $out[] = json.asFloat($values, "/" + convert.toString($i));
+    } catch (e) {
+        if ($e.kind == "cancelled") {
+            throw $e;
+        }
+        fail($what + ": the embedding at " + shown($ptr) + " holds something else than numbers");
     }
     return $out;
 }
@@ -82,12 +90,16 @@ func valuesAt(v as json.Value, ptr as string, what as string, ptrs as list of st
  * @param c {Client} the client
  * @param model {string} such as `gemini-embedding-001` or `gemini-embedding-2`
  * @param text {string} the text
- * @param taskType {string} `""`, or such as `RETRIEVAL_QUERY`, `RETRIEVAL_DOCUMENT`, `SEMANTIC_SIMILARITY`, `CLASSIFICATION`, `CLUSTERING` (`gemini-embedding-001`; `gemini-embedding-2` takes the task in the text instead)
- * @param dimensions {int} a smaller output size, 128 to 3072 (768 and 1536 recommended), 0 for the model's own (3072)
+ * @param taskType {string} `""`, or such as `RETRIEVAL_QUERY`, `RETRIEVAL_DOCUMENT`,
+ *   `SEMANTIC_SIMILARITY`, `CLASSIFICATION`, `CLUSTERING` (`gemini-embedding-001`;
+ *   `gemini-embedding-2` takes the task in the text instead)
+ * @param dimensions {int} a smaller output size, 128 to 3072 (768 and 1536 recommended), 0 for the
+ *   model's own (3072)
  * @return {list of float} the embedding
  * @throws {GeminiError} kind "gemini" when an argument is malformed or the API refuses
  * @example
- *   def v as list of float init gemini.embed($c, "gemini-embedding-001", "a cat", "SEMANTIC_SIMILARITY", 768);
+ *   def v as list of float init gemini.embed($c, "gemini-embedding-001", "a cat",
+ *       "SEMANTIC_SIMILARITY", 768);
  */
 export func embed(
     c as Client,
@@ -117,7 +129,8 @@ export func embed(
  * @param taskType {string} as `embed`
  * @param dimensions {int} as `embed`
  * @return {list of list of float} one embedding per text
- * @throws {GeminiError} kind "gemini" when an argument is malformed, the API refuses, or a reply holds the wrong number of embeddings
+ * @throws {GeminiError} kind "gemini" when an argument is malformed, the API refuses, or a reply
+ *   holds the wrong number of embeddings
  */
 export func embedMany(
     c as Client,
@@ -149,7 +162,8 @@ export func embedMany(
             fail(io.sprintf("%s: the reply does not hold %d embeddings", $what, $end - $start));
         }
         if (json.typeOf($v, "/embeddings/0/values") == "list") {
-            for (def i in len($ptrs)..math.max(len($ptrs), json.length($v, "/embeddings/0/values"))) {
+            def width as int init json.length($v, "/embeddings/0/values");
+            for (def i in len($ptrs)..math.max(len($ptrs), $width)) {
                 $ptrs[] = "/" + convert.toString($i);
             }
         }

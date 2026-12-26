@@ -6,11 +6,19 @@
 # via include.
 
 # a File as the API reference describes it
-def const UPLOADED as string init '{"name": "files/abc-123", "displayName": "talk", "mimeType": "audio/mpeg", "sizeBytes": "4", "createTime": "2026-11-14T10:00:00.000000Z", "updateTime": "2026-11-14T10:00:00.000000Z", "expirationTime": "2026-11-16T10:00:00.000000Z", "sha256Hash": "ZmFrZS1oYXNo", "uri": "https://generativelanguage.googleapis.com/v1beta/files/abc-123", "state": "ACTIVE", "source": "UPLOADED"}';
+def const UPLOADED as string init '{"name": "files/abc-123", "displayName": "talk",' +
+    ' "mimeType": "audio/mpeg", "sizeBytes": "4", "createTime": "2026-11-14T10:00:00.000000Z",' +
+    ' "updateTime": "2026-11-14T10:00:00.000000Z",' +
+    ' "expirationTime": "2026-11-16T10:00:00.000000Z", "sha256Hash": "ZmFrZS1oYXNo",' +
+    ' "uri": "https://generativelanguage.googleapis.com/v1beta/files/abc-123", "state": "ACTIVE",' +
+    ' "source": "UPLOADED"}';
 
 func testUploadFollowsTheResumableProtocol() {
     def f as Fake init startFake({
-        "POST /upload/v1beta/files": "200\nX-Goog-Upload-Status: active\nX-Goog-Upload-Url: $BASE/upload/v1beta/files?upload_id=ADPycdu-xyz&upload_protocol=resumable\nX-Goog-Upload-Chunk-Granularity: 8388608\nContent-Type: text/plain\n\n",
+        "POST /upload/v1beta/files": "200\nX-Goog-Upload-Status: active\n" +
+            "X-Goog-Upload-Url: " +
+            "$BASE/upload/v1beta/files?upload_id=ADPycdu-xyz&upload_protocol=resumable\n" +
+            "X-Goog-Upload-Chunk-Granularity: 8388608\nContent-Type: text/plain\n\n",
         "POST /upload/v1beta/files?upload_id=ADPycdu-xyz&upload_protocol=resumable": answer(
             200,
             '{"file": ' + UPLOADED + '}')
@@ -33,7 +41,8 @@ func testUploadFollowsTheResumableProtocol() {
     testing.assertEqual(
         $seen[0],
         "POST /upload/v1beta/files|x-goog-api-key=" + KEY +
-            "|Content-Type=application/json|X-Goog-Upload-Protocol=resumable|X-Goog-Upload-Command=start" +
+            "|Content-Type=application/json|X-Goog-Upload-Protocol=resumable|" +
+            "X-Goog-Upload-Command=start" +
             "|X-Goog-Upload-Header-Content-Length=4|X-Goog-Upload-Header-Content-Type=audio/mpeg" +
             '|{"file":{"displayName":"talk"}}');
     # upload and finalize: the bytes as they are, no key
@@ -47,7 +56,8 @@ func testUploadFollowsTheResumableProtocol() {
 
 func testUploadRefusals() {
     def f as Fake init startFake({
-        "POST /upload/v1beta/files": "200\nX-Goog-Upload-Url: https://elsewhere.example.org/upload?upload_id=1\n\n"
+        "POST /upload/v1beta/files": "200\n" +
+            "X-Goog-Upload-Url: https://elsewhere.example.org/upload?upload_id=1\n\n"
     });
     def c as Client init fakeClient($f);
     def one as bytes;
@@ -82,8 +92,10 @@ func testUploadRefusals() {
     testing.assertEqual(
         $seen[0],
         "POST /upload/v1beta/files|x-goog-api-key=" + KEY +
-            "|Content-Type=application/json|X-Goog-Upload-Protocol=resumable|X-Goog-Upload-Command=start" +
-            '|X-Goog-Upload-Header-Content-Length=1|X-Goog-Upload-Header-Content-Type=image/png|{"file":{}}');
+            "|Content-Type=application/json|X-Goog-Upload-Protocol=resumable|" +
+            "X-Goog-Upload-Command=start" +
+            '|X-Goog-Upload-Header-Content-Length=1|X-Goog-Upload-Header-Content-Type=image/png|' +
+            '{"file":{}}');
 }
 
 func testFilesGetListDeleteWait() {
@@ -139,8 +151,10 @@ func testFilesGetListDeleteWait() {
 
 func testUploadHasItsOwnDeadline() {
     def f as Fake init startFake({
-        "POST /upload/v1beta/files": "200\nX-Goog-Upload-Url: $BASE/upload/v1beta/files?upload_id=slow\n\n",
-        "POST /upload/v1beta/files?upload_id=slow": "SLOW 1300 200\nContent-Type: application/json\n\n" +
+        "POST /upload/v1beta/files": "200\n" +
+            "X-Goog-Upload-Url: $BASE/upload/v1beta/files?upload_id=slow\n\n",
+        "POST /upload/v1beta/files?upload_id=slow": "SLOW 1300 200\n" +
+            "Content-Type: application/json\n\n" +
             '{"file": ' + UPLOADED + '}'
     });
     def data as bytes init binary.make(4, 1);
@@ -164,7 +178,8 @@ func testFilesReadMorePagesThanModels() {
     # 150 pages of one file each: past MAX_PAGES, within MAX_FILE_PAGES
     def page as string init answer(
         200,
-        '{"files": [{"name": "files/f", "mimeType": "text/plain", "state": "ACTIVE"}], "nextPageToken": "more"}');
+        '{"files": [{"name": "files/f", "mimeType": "text/plain", "state": "ACTIVE"}],' +
+            ' "nextPageToken": "more"}');
     def all as list of string init [];
     for (def i in 0..149) {
         $all[] = $page;
@@ -177,4 +192,17 @@ func testFilesReadMorePagesThanModels() {
     testing.assertEqual($listed[149].name, "files/last");
     testing.assertEqual(MAX_FILE_PAGES, 1000);
     testing.assertEqual(MAX_FILE_BYTES, 2000000000);
+}
+
+func testWaitForFileCutsASlowPoll() {
+    def f as Fake init startFake({"GET /v1beta/files/a": "SLEEP 3000\n\n"});
+    def started as int init time.unixMilliseconds(time.now());
+    try {
+        waitForFile(withRetries(fakeClient($f), 0), "files/a", 1000);
+        missed("a poll past the wait");
+    } catch (e) {
+        testing.assertEqual($e.kind, "timeout");
+    }
+    testing.assertTrue(time.unixMilliseconds(time.now()) - $started < 2500);
+    stopFake($f);
 }

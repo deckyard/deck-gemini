@@ -20,7 +20,8 @@ export def const MAX_STREAM_PARTS as int init 4096;
  * @field client {Client} the client, for messages
  * @field events {sse.Stream} the event stream under it
  * @field what {string} the request, for messages
- * @field head {json.Value} the reply's fields other than `candidates`, as they have arrived (the last `usageMetadata` wins)
+ * @field head {json.Value} the reply's fields other than `candidates`, as they have arrived (the
+ *   last `usageMetadata` wins)
  * @field candidate {json.Value} the candidate's fields other than `content`, as they have arrived
  * @field parts {list of json.Value} the parts so far; a text part's `text` is kept in `texts`
  * @field texts {list of string} each part's text so far, `""` for a part without text
@@ -44,7 +45,8 @@ export def struct Stream {
  *
  * @field text {string} answer text that arrived, `""` for none
  * @field thoughts {string} thought summary text that arrived (`withThoughts`), `""` for none
- * @field event {json.Value} the event: a partial `GenerateContentResponse` as Google sent it; JSON `null` when `done`
+ * @field event {json.Value} the event: a partial `GenerateContentResponse` as Google sent it; JSON
+ *   `null` when `done`
  * @field done {bool} whether the reply has ended; `text` and `thoughts` are then `""`
  * @field stream {Stream} the stream to read on from
  */
@@ -68,8 +70,11 @@ export def struct Chunk {
  * @param c {Client} the client
  * @param req {json.Value} the request, from `newRequest`; one candidate only
  * @return {Stream} the stream, nothing of the reply read yet
- * @throws {GeminiError} kind "gemini" when the request is malformed or asks for more than one candidate, the client would send the key over plain http to another machine, the API refuses the request (its status, `googleStatus` and `reason`), or the answer is not an event stream
- * @throws {Error} kind "limit" when the request is over 100 MB; "timeout", "net", "closed" or "cancelled" as for `chat`
+ * @throws {GeminiError} kind "gemini" when the request is malformed or asks for more than one
+ *   candidate, the client would send the key over plain http to another machine, the API refuses
+ *   the request (its status, `googleStatus` and `reason`), or the answer is not an event stream
+ * @throws {Error} kind "limit" when the request is over 100 MB; "timeout", "net", "closed" or
+ *   "cancelled" as for `chat`
  * @example
  *   def s as gemini.Stream init gemini.openStream($c, $req);
  */
@@ -159,8 +164,12 @@ export func openStream(c as Client, req as json.Value) as Stream {
  *
  * @param s {Stream} the stream
  * @return {Chunk} the event and the stream to go on with
- * @throws {GeminiError} kind "gemini" when the API sends an error in the stream (its `status` and `googleStatus`), or a malformed event
- * @throws {Error} kind "closed" when the stream ends before the reply did (no finish reason and no blocked prompt); "limit" when the stream is over the client's `maxBytes`, an event over 16 MiB or the reply over `MAX_STREAM_PARTS` parts; "timeout" when no byte came within the client's timeout; "net" or "cancelled", unchanged
+ * @throws {GeminiError} kind "gemini" when the API sends an error in the stream (its `status` and
+ *   `googleStatus`), or a malformed event
+ * @throws {Error} kind "closed" when the stream ends before the reply did (no finish reason and no
+ *   blocked prompt); "limit" when the stream is over the client's `maxBytes`, an event over 16 MiB
+ *   or the reply over `MAX_STREAM_PARTS` parts; "timeout" when no byte came within the client's
+ *   timeout; "net" or "cancelled", unchanged
  * @example
  *   while (true) {
  *       def ch as gemini.Chunk init gemini.next($s);
@@ -327,7 +336,11 @@ func failEvent(s as Stream, v as json.Value) {
     }
     def code as int init 0;
     if (json.typeOf($v, "/error/code") == "int") {
-        $code = json.asInt($v, "/error/code");
+        def digits as string init json.encode(json.get($v, "/error/code"));
+        # a code past any status is none
+        if (regex.matches('^[0-9]{1,9}$', $digits)) {
+            $code = convert.toInt($digits);
+        }
     }
     def status as string init "";
     if (json.typeOf($v, "/error/status") == "string") {
@@ -370,12 +383,12 @@ func takeEvent(s as Stream, data as string) as Chunk {
         if ($e.kind == "limit") {
             throw $e;
         }
-        fail($st.what + ": an event is not JSON: " + shown($data));
+        fail($st.what + ": an event is not JSON: \"" + redacted($st.client, $data, 200) + "\"");
     }
     if (json.typeOf($v) != "map") {
         fail($st.what + ": an event is a " + json.typeOf($v) + ", not an object");
     }
-    if (json.typeOf($v, "/error") != "missing") {
+    if (not lists.contains(["missing", "null"], json.typeOf($v, "/error"))) {
         failEvent($st, $v);
     }
     $st.head = mergedMembers($st.head, $v, "candidates");
@@ -393,7 +406,7 @@ func takeEvent(s as Stream, data as string) as Chunk {
     }
     def cand as json.Value init json.get($v, "/candidates/0");
     if (json.typeOf($cand) != "map" or
-        (json.typeOf($cand, "/index") == "int" and json.asInt($cand, "/index") != 0)) {
+        (json.typeOf($cand, "/index") == "int" and intAt($cand, "/index") != 0)) {
         fail($st.what + ": an event's candidate is not the first one");
     }
     $st.candidate = mergedMembers($st.candidate, $cand, "content");

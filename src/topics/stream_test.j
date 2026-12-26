@@ -57,11 +57,21 @@ func streamed(c as Client, req as json.Value) as Stream {
 # a streamed answer: thought pieces, text pieces, a signed text part, a
 # signed call, the finish with usage
 def const STREAMED as list of string init [
-    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "The user wants ", "thought": true}]}, "index": 0}], "modelVersion": "gemini-3.8-flash", "responseId": "r-1"}',
-    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "the weather.", "thought": true}]}, "index": 0}]}',
-    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Let me "}, {"text": "check."}]}, "index": 0}]}',
-    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "", "thoughtSignature": "c2lnLXRleHQ="}]}, "index": 0}]}',
-    '{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"id": "call-1", "name": "getWeather", "args": {"city": "Paris"}}, "thoughtSignature": "c2lnLWNhbGw="}]}, "finishReason": "STOP", "index": 0, "safetyRatings": []}], "usageMetadata": {"promptTokenCount": 20, "candidatesTokenCount": 9, "thoughtsTokenCount": 7, "totalTokenCount": 36}, "modelVersion": "gemini-3.8-flash", "responseId": "r-1"}'
+    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "The user wants ",' +
+        ' "thought": true}]}, "index": 0}], "modelVersion": "gemini-3.8-flash",' +
+        ' "responseId": "r-1"}',
+    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "the weather.",' +
+        ' "thought": true}]}, "index": 0}]}',
+    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Let me "},' +
+        ' {"text": "check."}]}, "index": 0}]}',
+    '{"candidates": [{"content": {"role": "model", "parts": [{"text": "",' +
+        ' "thoughtSignature": "c2lnLXRleHQ="}]}, "index": 0}]}',
+    '{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"id": "call-1",' +
+        ' "name": "getWeather", "args": {"city": "Paris"}},' +
+        ' "thoughtSignature": "c2lnLWNhbGw="}]}, "finishReason": "STOP", "index": 0,' +
+        ' "safetyRatings": []}], "usageMetadata": {"promptTokenCount": 20,' +
+        ' "candidatesTokenCount": 9, "thoughtsTokenCount": 7, "totalTokenCount": 36},' +
+        ' "modelVersion": "gemini-3.8-flash", "responseId": "r-1"}'
 ];
 
 func testStreamPutsTheReplyTogether() {
@@ -98,7 +108,9 @@ func testStreamPutsTheReplyTogether() {
     # plain text runs joined; the signed parts kept as they came
     testing.assertEqual(
         json.encode(json.get($reply, "/candidates/0/content/parts")),
-        '[{"text":"The user wants the weather.","thought":true},{"text":"Let me check."},{"text":"","thoughtSignature":"c2lnLXRleHQ="},{"functionCall":{"id":"call-1","name":"getWeather","args":{"city":"Paris"}},"thoughtSignature":"c2lnLWNhbGw="}]');
+        '[{"text":"The user wants the weather.","thought":true},{"text":"Let me check."},' +
+            '{"text":"","thoughtSignature":"c2lnLXRleHQ="},{"functionCall":{"id":"call-1",' +
+            '"name":"getWeather","args":{"city":"Paris"}},"thoughtSignature":"c2lnLWNhbGw="}]');
     def calls as list of ToolCall init toolCalls($reply);
     testing.assertEqual(len($calls), 1);
     testing.assertEqual($calls[0].id, "call-1");
@@ -120,7 +132,10 @@ func testStreamPutsTheReplyTogether() {
 func testStreamBlockedPrompt() {
     def f as Fake init startFake({
         STREAM_PATH: sseAnswer([
-            '{"promptFeedback": {"blockReason": "SAFETY", "safetyRatings": [{"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH", "blocked": true}]}, "usageMetadata": {"promptTokenCount": 11, "totalTokenCount": 11}}'
+            '{"promptFeedback": {"blockReason": "SAFETY",' +
+                ' "safetyRatings": [{"category": "HARM_CATEGORY_DANGEROUS_CONTENT",' +
+                ' "probability": "HIGH", "blocked": true}]},' +
+                ' "usageMetadata": {"promptTokenCount": 11, "totalTokenCount": 11}}'
         ])
     });
     def s as Stream init streamed(fakeClient($f), addUserText(newRequest("gemini-3.8-flash"), "x"));
@@ -142,12 +157,15 @@ func testStreamRefusedAndRetried() {
     def f as Fake init startFake({
         STREAM_PATH: $busy + NEXT +
             sseAnswer([
-            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hi"}]}, "finishReason": "STOP", "index": 0}]}'
+            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hi"}]},' +
+                ' "finishReason": "STOP", "index": 0}]}'
         ]),
         "POST /v1beta/models/bad:streamGenerateContent": answer(
             400,
             '{"error": {"code": 400, "message": "API key not valid: ' + KEY +
-                '", "status": "INVALID_ARGUMENT", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID"}]}}'),
+                '", "status": "INVALID_ARGUMENT",' +
+                ' "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo",' +
+                ' "reason": "API_KEY_INVALID"}]}}'),
         "POST /v1beta/models/json:streamGenerateContent": answer(200, '{"candidates": []}')
     });
     def c as Client init fakeClient($f);
@@ -182,15 +200,19 @@ func testStreamRefusedAndRetried() {
 func testStreamErrorEventAndCutShort() {
     def f as Fake init startFake({
         STREAM_PATH: sseAnswer([
-            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hel"}]}, "index": 0}]}',
-            '{"error": {"code": 500, "message": "An internal error has occurred.", "status": "INTERNAL"}}'
+            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hel"}]},' +
+                ' "index": 0}]}',
+            '{"error": {"code": 500, "message": "An internal error has occurred.",' +
+                ' "status": "INTERNAL"}}'
         ]),
         "POST /v1beta/models/cut:streamGenerateContent": sseAnswer([
-            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hel"}]}, "index": 0}]}'
+            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Hel"}]},' +
+                ' "index": 0}]}'
         ]),
         "POST /v1beta/models/odd:streamGenerateContent": sseAnswer(['[1, 2]']),
         "POST /v1beta/models/two:streamGenerateContent": sseAnswer([
-            '{"candidates": [{"content": {"parts": [{"text": "a"}]}, "index": 0}, {"content": {"parts": [{"text": "b"}]}, "index": 1}]}'
+            '{"candidates": [{"content": {"parts": [{"text": "a"}]}, "index": 0},' +
+                ' {"content": {"parts": [{"text": "b"}]}, "index": 1}]}'
         ])
     });
     def c as Client init fakeClient($f);
@@ -286,9 +308,11 @@ func testStreamDroppedConnections() {
     def address as string init net.address($probe);
     net.close($probe);
     def body as string init "data: " +
-        '{"candidates": [{"content": {"parts": [{"text": "late"}]}, "finishReason": "STOP", "index": 0}]}' +
+        '{"candidates": [{"content": {"parts": [{"text": "late"}]}, "finishReason": "STOP",' +
+        ' "index": 0}]}' +
         "\n\n";
-    def full as string init "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n" +
+    def full as string init "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n" +
+        "Connection: close\r\n\r\n" +
         $body;
     def late as task of int init spawn {
         return serveLate($address, $full);
@@ -313,11 +337,14 @@ func testStreamDroppedConnections() {
 
 func testJsonSchemaTool() {
     def schema as json.Value init json.decode(
-        '{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": false}');
+        '{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"],' +
+            ' "additionalProperties": false}');
     def d as json.Value init jsonSchemaTool("getWeather", "The weather now.", $schema);
     testing.assertEqual(
         json.encode($d),
-        '{"name":"getWeather","description":"The weather now.","parametersJsonSchema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"],"additionalProperties":false}}');
+        '{"name":"getWeather","description":"The weather now.",' +
+            '"parametersJsonSchema":{"type":"object","properties":{"city":{"type":"string"}},' +
+            '"required":["city"],"additionalProperties":false}}');
     testing.assertFalse(json.has($d, "/parameters"));
     def req as json.Value init addTool(newRequest("gemini-3.8-flash"), $d);
     testing.assertEqual(json.asString($req, "/tools/0/functionDeclarations/0/name"), "getWeather");
@@ -332,5 +359,38 @@ func testJsonSchemaTool() {
         missed("a bad name");
     } catch (e) {
         testing.assertContains($e.message, "function name");
+    }
+}
+
+func testStreamNullErrorIsNoError() {
+    def f as Fake init startFake({
+        "POST /v1beta/models/m:streamGenerateContent": sseAnswer([
+            '{"error":null,"candidates":[{"content":{"parts":[{"text":"hi"}]},' +
+                '"finishReason":"STOP"}]}'
+        ])
+    });
+    def last as Stream init streamed(fakeClient($f), addUserText(newRequest("m"), "x"));
+    testing.assertEqual(text(streamReply($last)), "hi");
+    stopFake($f);
+}
+
+func testStreamBadEventsStayInKind() {
+    def big as string init "99999999999999999999999";
+    for (def bad in [
+        "oops " + KEY,
+        '{"error":{"code":' + $big + ',"message":"m"}}',
+        '{"candidates":[{"index":' + $big + ',"finishReason":"STOP"}]}'
+    ]) {
+        def f as Fake init startFake({
+            "POST /v1beta/models/m:streamGenerateContent": sseAnswer([$bad])
+        });
+        try {
+            streamed(fakeClient($f), addUserText(newRequest("m"), "x"));
+            missed($bad);
+        } catch (e) {
+            testing.assertEqual($e.kind, "gemini");
+            testing.assertFalse(strings.contains($e.message, KEY));
+        }
+        stopFake($f);
     }
 }

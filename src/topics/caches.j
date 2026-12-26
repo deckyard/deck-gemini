@@ -74,10 +74,13 @@ func ttlText(seconds as int) {
  * @param ttlSeconds {int} how long to keep it, 1 to `MAX_CACHE_TTL_SECONDS`
  * @param displayName {string} a name for people, at most 128 characters, `""` for none
  * @return {CacheInfo} the cache
- * @throws {GeminiError} kind "gemini" when an argument is malformed or the API refuses (too few tokens is a 400)
+ * @throws {GeminiError} kind "gemini" when an argument is malformed or the API refuses (too few
+ *   tokens is a 400)
  * @example
  *   def cache as gemini.CacheInfo init gemini.createCache($c, $docs, 3600, "manual");
- *   def req as json.Value init gemini.addUserText(gemini.withCachedContent(gemini.newRequest("gemini-3.8-flash"), $cache.name), "What does chapter 2 say?");
+ *   def req as json.Value init gemini.addUserText(
+ *       gemini.withCachedContent(gemini.newRequest("gemini-3.8-flash"), $cache.name),
+ *       "What does chapter 2 say?");
  */
 export func createCache(
     c as Client,
@@ -113,7 +116,8 @@ export func createCache(
  * @param c {Client} the client
  * @param name {string} `cachedContents/<id>` or the bare id
  * @return {CacheInfo} the cache
- * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once expired)
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the API refuses (404 once
+ *   expired)
  */
 export func cache(c as Client, name as string) as CacheInfo {
     def n as string init resourceName("cachedContents", $name);
@@ -126,7 +130,8 @@ export func cache(c as Client, name as string) as CacheInfo {
  * @param c {Client} the client
  * @return {list of CacheInfo} the caches
  * @throws {GeminiError} kind "gemini" when the API refuses
- * @throws {Error} kind "limit" after `MAX_PAGES` pages, or when they are over the reply cap together
+ * @throws {Error} kind "limit" after `MAX_PAGES` pages, or when they are over the reply cap
+ *   together
  */
 export func caches(c as Client) as list of CacheInfo {
     def out as list of CacheInfo init [];

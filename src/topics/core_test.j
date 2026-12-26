@@ -76,7 +76,8 @@ func bodyText(body as bytes) {
  * @param srv {httpd.Server} the server
  * @param base {string} its URL
  * @param answers {map of string to string} the answers
- * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the headers it records when sent
+ * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the
+ *   headers it records when sent
  */
 func serveFake(srv as httpd.Server, base as string, answers as map of string to string) {
     def seen as list of string init [];
@@ -294,13 +295,22 @@ func testModelsFollowPages() {
     def f as Fake init startFake({
         "GET /v1beta/models?pageSize=1000": answer(
             200,
-            '{"models": [{"name": "models/gemini-3.8-flash", "version": "3.8", "displayName": "Gemini 3.8 Flash", "description": "Fast", "inputTokenLimit": 1048576, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent", "countTokens", "createCachedContent"], "thinking": true}], "nextPageToken": "tok/2="}'),
+            '{"models": [{"name": "models/gemini-3.8-flash", "version": "3.8",' +
+                ' "displayName": "Gemini 3.8 Flash", "description": "Fast",' +
+                ' "inputTokenLimit": 1048576, "outputTokenLimit": 65536,' +
+                ' "supportedGenerationMethods": ["generateContent", "countTokens",' +
+                ' "createCachedContent"], "thinking": true}], "nextPageToken": "tok/2="}'),
         "GET /v1beta/models?pageSize=1000&pageToken=tok%2F2%3D": answer(
             200,
-            '{"models": [{"name": "models/gemini-embedding-001", "version": "001", "displayName": "Gemini Embedding 001", "inputTokenLimit": 2048, "outputTokenLimit": 1, "supportedGenerationMethods": ["embedContent", "countTextTokens"]}]}'),
+            '{"models": [{"name": "models/gemini-embedding-001", "version": "001",' +
+                ' "displayName": "Gemini Embedding 001", "inputTokenLimit": 2048,' +
+                ' "outputTokenLimit": 1, "supportedGenerationMethods": ["embedContent",' +
+                ' "countTextTokens"]}]}'),
         "GET /v1beta/models/gemini-3.8-flash": answer(
             200,
-            '{"name": "models/gemini-3.8-flash", "version": "3.8", "inputTokenLimit": 1048576, "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent"], "thinking": true}')
+            '{"name": "models/gemini-3.8-flash", "version": "3.8", "inputTokenLimit": 1048576,' +
+                ' "outputTokenLimit": 65536, "supportedGenerationMethods": ["generateContent"],' +
+                ' "thinking": true}')
     });
     def c as Client init fakeClient($f);
     def all as list of ModelInfo init models($c);
@@ -326,7 +336,12 @@ func testRefusalIsGeminiError() {
         "GET /v1beta/models/gemini-3.8-flash": answer(
             400,
             '{"error": {"code": 400, "message": "API key not valid: ' + KEY +
-                '. Please pass a valid API key.", "status": "INVALID_ARGUMENT", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID", "domain": "googleapis.com", "metadata": {"service": "generativelanguage.googleapis.com"}}, {"@type": "type.googleapis.com/google.rpc.LocalizedMessage", "locale": "en-US", "message": "API key not valid."}]}}'),
+                '. Please pass a valid API key.", "status": "INVALID_ARGUMENT",' +
+                ' "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo",' +
+                ' "reason": "API_KEY_INVALID", "domain": "googleapis.com",' +
+                ' "metadata": {"service": "generativelanguage.googleapis.com"}},' +
+                ' {"@type": "type.googleapis.com/google.rpc.LocalizedMessage",' +
+                ' "locale": "en-US", "message": "API key not valid."}]}}'),
         "GET /v1beta/models/gone": "502\nContent-Type: text/html\n\n<html>Bad Gateway</html>"
     });
     def c as Client init fakeClient($f);
@@ -363,7 +378,16 @@ func testRefusalIsGeminiError() {
 func testRetriesHonourRetryDelay() {
     def busy as string init answer(
         429,
-        '{"error": {"code": 429, "message": "You exceeded your current quota.", "status": "RESOURCE_EXHAUSTED", "details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests", "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]}, {"@type": "type.googleapis.com/google.rpc.Help", "links": [{"description": "Learn more", "url": "https://ai.google.dev/gemini-api/docs/rate-limits"}]}, {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "0.300s"}]}}');
+        '{"error": {"code": 429, "message": "You exceeded your current quota.",' +
+            ' "status": "RESOURCE_EXHAUSTED",' +
+            ' "details": [{"@type": "type.googleapis.com/google.rpc.QuotaFailure",' +
+            ' "violations": [{"quotaMetric": ' +
+            '"generativelanguage.googleapis.com/generate_content_free_tier_requests",' +
+            ' "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}]},' +
+            ' {"@type": "type.googleapis.com/google.rpc.Help",' +
+            ' "links": [{"description": "Learn more",' +
+            ' "url": "https://ai.google.dev/gemini-api/docs/rate-limits"}]},' +
+            ' {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "0.300s"}]}}');
     def f as Fake init startFake({
         "GET /v1beta/models/gemini-3.8-flash": $busy + NEXT +
             answer(200, '{"name": "models/gemini-3.8-flash"}')
@@ -379,8 +403,11 @@ func testRetriesHonourRetryDelay() {
 
 func testRetriesHonourRetryAfter() {
     def f as Fake init startFake({
-        "GET /v1beta/models/gemini-3.8-flash": "503\nRetry-After: 1\nContent-Type: application/json\n\n" +
-            '{"error": {"code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE"}}' +
+        "GET /v1beta/models/gemini-3.8-flash": "503\nRetry-After: 1\n" +
+            "Content-Type: application/json\n\n" +
+            '{"error": {"code": 503,' +
+            ' "message": "The model is overloaded. Please try again later.",' +
+            ' "status": "UNAVAILABLE"}}' +
             NEXT + answer(200, '{"name": "models/gemini-3.8-flash"}')
     });
     def started as time.Time init time.now();
@@ -394,10 +421,14 @@ func testRetriesRunOut() {
     def f as Fake init startFake({
         "GET /v1beta/models/gemini-3.8-flash": answer(
             500,
-            '{"error": {"code": 500, "message": "An internal error has occurred.", "status": "INTERNAL"}}'),
+            '{"error": {"code": 500, "message": "An internal error has occurred.",' +
+                ' "status": "INTERNAL"}}'),
         "GET /v1beta/models/slow": answer(
             429,
-            '{"error": {"code": 429, "message": "Quota exceeded.", "status": "RESOURCE_EXHAUSTED", "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "3600s"}]}}')
+            '{"error": {"code": 429, "message": "Quota exceeded.",' +
+                ' "status": "RESOURCE_EXHAUSTED",' +
+                ' "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo",' +
+                ' "retryDelay": "3600s"}]}}')
     });
     def c as Client init withRetries(fakeClient($f), 2);
     try {
@@ -425,7 +456,8 @@ func testRetryAfterTooLongIsNotTaken() {
     # a retry-after past what a regex for a few digits reads still means
     # "not now": no retry, and the error names the wait
     def f as Fake init startFake({
-        "GET /v1beta/models/gemini-3.8-flash": "429\nRetry-After: 1000000000\nContent-Type: application/json\n\n" +
+        "GET /v1beta/models/gemini-3.8-flash": "429\nRetry-After: 1000000000\n" +
+            "Content-Type: application/json\n\n" +
             '{"error": {"code": 429, "message": "Quota exceeded.", "status": "RESOURCE_EXHAUSTED"}}'
     });
     try {
@@ -578,7 +610,8 @@ func stopRawFake(f as RawFake) {
 }
 
 func testDroppedConnections() {
-    def full as string init "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 35\r\n\r\n" +
+    def full as string init "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
+        "Content-Length: 35\r\n\r\n" +
         '{"name": "models/gemini-3.8-flash"}';
     def mid as string init "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n" + '{';
     # refused (a NetError, not sent): tried again, and the server is up by then
@@ -588,9 +621,8 @@ func testDroppedConnections() {
     def late as task of int init spawn {
         return serveLate($address, $full);
     };
-    testing.assertEqual(
-        model(withBaseUrl(withBackoff(client(KEY), 600), "http://" + $address), "gemini-3.8-flash").name,
-        "models/gemini-3.8-flash");
+    def patient as Client init withBaseUrl(withBackoff(client(KEY), 600), "http://" + $address);
+    testing.assertEqual(model($patient, "gemini-3.8-flash").name, "models/gemini-3.8-flash");
     testing.assertEqual(task.wait($late), 1);
     # closed by the server before any byte, the request sent: may have been
     # carried out, not tried again; the NetError passes as it is
@@ -672,13 +704,16 @@ func testRetryRules() {
             409,
             '{"error": {"code": 409, "message": "Aborted.", "status": "ABORTED"}}') + NEXT + $ok,
         "GET /v1beta/models/overloaded": answer(529, '{}') + NEXT + $ok,
-        "GET /v1beta/models/ms": "429\nRetry-After-Ms: 300\nRetry-After: 0\nContent-Type: application/json\n\n" +
+        "GET /v1beta/models/ms": "429\nRetry-After-Ms: 300\nRetry-After: 0\n" +
+            "Content-Type: application/json\n\n" +
             '{}' +
             NEXT + $ok,
         "GET /v1beta/models/far": "429\nRetry-After: Wed, 01 Jan 2200 00:00:00 GMT\n" +
             manyLimits() +
             "Content-Type: application/json\n\n" + '{}',
-        "GET /v1beta/models/date": "429\nRetry-After: Fri, 01 Jan 2100 00:00:00 GMT\nX-RateLimit-Remaining-Requests: 0\nX-RateLimit-Limit-Requests: 60\nContent-Type: application/json\n\n" +
+        "GET /v1beta/models/date": "429\nRetry-After: Fri, 01 Jan 2100 00:00:00 GMT\n" +
+            "X-RateLimit-Remaining-Requests: 0\nX-RateLimit-Limit-Requests: 60\n" +
+            "Content-Type: application/json\n\n" +
             '{"error": {"code": 429, "message": "Quota exceeded.", "status": "RESOURCE_EXHAUSTED"}}'
     });
     def c as Client init fakeClient($f);
@@ -826,5 +861,37 @@ func testCall() {
         missed("PUT");
     } catch (e) {
         testing.assertContains($e.message, "a method is");
+    }
+}
+
+func testARefusedUrlHidesItsPassword() {
+    for (def bad in ["https://user:pw@h.example", "https://h.example/v1?sig=pw"]) {
+        try {
+            withBaseUrl(client(KEY), $bad);
+            missed($bad);
+        } catch (e) {
+            testing.assertContains($e.message, "***");
+            testing.assertFalse(strings.contains($e.message, "pw"));
+        }
+    }
+}
+
+func testANonJsonReplyHidesTheKey() {
+    def f as Fake init startFake({"GET /v1beta/x": answer(200, "oops " + KEY)});
+    try {
+        call(fakeClient($f), "GET", "/x", json.decode("null"));
+        missed("a reply that is not JSON");
+    } catch (e) {
+        testing.assertContains($e.message, 'the reply is not JSON: "oops <api key>"');
+    }
+    stopFake($f);
+}
+
+func testCountsPast64Bits() {
+    try {
+        usage(json.decode('{"usageMetadata":{"promptTokenCount":99999999999999999999999}}'));
+        missed("a count past 64 bits");
+    } catch (e) {
+        testing.assertEqual($e.kind, "gemini");
     }
 }

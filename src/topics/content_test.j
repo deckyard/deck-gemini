@@ -7,13 +7,27 @@
 
 # a reply with a thought summary, an answer in two parts and a signature,
 # in the shape of the API reference's GenerateContentResponse
-def const THOUGHTFUL as string init '{"candidates": [{"content": {"parts": [{"text": "The user wants a short answer.", "thought": true}, {"text": "Rayleigh scattering: "}, {"text": "blue light scatters most.", "thoughtSignature": "c2lnLW9uZQ=="}], "role": "model"}, "finishReason": "STOP", "index": 0, "safetyRatings": [{"category": "HARM_CATEGORY_HARASSMENT", "probability": "NEGLIGIBLE"}]}], "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 12, "totalTokenCount": 61, "thoughtsTokenCount": 40, "cachedContentTokenCount": 4, "toolUsePromptTokenCount": 0, "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 9}]}, "modelVersion": "gemini-3.8-flash", "responseId": "mfoaaY3xLb2gz7IPs4WxyQ4"}';
+def const THOUGHTFUL as string init '{"candidates": [{"content": {"parts": [{"text": "The user ' +
+    'wants a short answer.", "thought": true}, {"text": "Rayleigh scattering: "},' +
+    ' {"text": "blue light scatters most.", "thoughtSignature": "c2lnLW9uZQ=="}],' +
+    ' "role": "model"}, "finishReason": "STOP", "index": 0,' +
+    ' "safetyRatings": [{"category": "HARM_CATEGORY_HARASSMENT", "probability": "NEGLIGIBLE"}]}],' +
+    ' "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 12, "totalTokenCount": 61,' +
+    ' "thoughtsTokenCount": 40, "cachedContentTokenCount": 4, "toolUsePromptTokenCount": 0,' +
+    ' "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 9}]},' +
+    ' "modelVersion": "gemini-3.8-flash", "responseId": "mfoaaY3xLb2gz7IPs4WxyQ4"}';
 
 # a prompt blocked before any candidate
-def const BLOCKED as string init '{"promptFeedback": {"blockReason": "SAFETY", "safetyRatings": [{"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH", "blocked": true}]}, "usageMetadata": {"promptTokenCount": 11, "totalTokenCount": 11}, "modelVersion": "gemini-3.8-flash"}';
+def const BLOCKED as string init '{"promptFeedback": {"blockReason": "SAFETY",' +
+    ' "safetyRatings": [{"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH",' +
+    ' "blocked": true}]}, "usageMetadata": {"promptTokenCount": 11, "totalTokenCount": 11},' +
+    ' "modelVersion": "gemini-3.8-flash"}';
 
 # an answer stopped for recitation
-def const RECITED as string init '{"candidates": [{"content": {"parts": [{"text": "It was the best of times, it was"}], "role": "model"}, "finishReason": "RECITATION", "index": 0, "citationMetadata": {"citationSources": [{"startIndex": 0, "endIndex": 32, "uri": "https://example.org/book"}]}}], "modelVersion": "gemini-3.8-flash"}';
+def const RECITED as string init '{"candidates": [{"content": {"parts": [{"text": "It was the ' +
+    'best of times, it was"}], "role": "model"}, "finishReason": "RECITATION", "index": 0,' +
+    ' "citationMetadata": {"citationSources": [{"startIndex": 0, "endIndex": 32,' +
+    ' "uri": "https://example.org/book"}]}}], "modelVersion": "gemini-3.8-flash"}';
 
 func testRequestBuilders() {
     def req as json.Value init newRequest("gemini-3.8-flash");
@@ -43,7 +57,8 @@ func testRequestBuilders() {
         '{"inlineData":{"mimeType":"image/png","data":"iVD/"}}');
     testing.assertEqual(
         json.encode(json.get($req, "/contents/2/parts/2")),
-        '{"fileData":{"mimeType":"video/mp4","fileUri":"https://generativelanguage.googleapis.com/v1beta/files/abc123"}}');
+        '{"fileData":{"mimeType":"video/mp4",' +
+            '"fileUri":"https://generativelanguage.googleapis.com/v1beta/files/abc123"}}');
     $req = withConfig($req, "temperature", json.decode("0.2"));
     $req = withConfig($req, "maxOutputTokens", json.decode("256"));
     testing.assertEqual(
@@ -94,7 +109,8 @@ func testRequestBuilders() {
 func testStructuredOutputThinkingSafety() {
     def req as json.Value init newRequest("gemini-3.8-flash");
     def schema as json.Value init json.decode(
-        '{"type": "object", "properties": {"city": {"type": "string"}, "population": {"type": "integer"}}, "required": ["city"]}');
+        '{"type": "object", "properties": {"city": {"type": "string"},' +
+            ' "population": {"type": "integer"}}, "required": ["city"]}');
     $req = withConfig($req, "responseSchema", json.decode('{"type": "STRING"}'));
     $req = withJsonSchema($req, $schema);
     testing.assertEqual(
@@ -157,7 +173,8 @@ func testStructuredOutputThinkingSafety() {
     $req = withSafety($req, "HARM_CATEGORY_HARASSMENT", "OFF");
     testing.assertEqual(
         json.encode(json.get($req, "/safetySettings")),
-        '[{"category":"HARM_CATEGORY_HARASSMENT","threshold":"OFF"},{"category":"HARM_CATEGORY_DANGEROUS_CONTENT","threshold":"BLOCK_LOW_AND_ABOVE"}]');
+        '[{"category":"HARM_CATEGORY_HARASSMENT","threshold":"OFF"},' +
+            '{"category":"HARM_CATEGORY_DANGEROUS_CONTENT","threshold":"BLOCK_LOW_AND_ABOVE"}]');
     try {
         withSafety($req, "harassment", "OFF");
         missed("category");
@@ -225,25 +242,29 @@ func testChatSendsAndReads() {
 
 func testUsageTotalWhenAbsent() {
     def u as Usage init usage(json.decode(
-        '{"usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 12, "thoughtsTokenCount": 40, "toolUsePromptTokenCount": 3}}'));
+        '{"usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 12,' +
+            ' "thoughtsTokenCount": 40, "toolUsePromptTokenCount": 3}}'));
     testing.assertEqual($u.inputTokens, 9);
     testing.assertEqual($u.toolUseTokens, 3);
     testing.assertEqual($u.totalTokens, 64);
     # a total the API sent is kept, even 0
     testing.assertEqual(
-        usage(json.decode('{"usageMetadata": {"promptTokenCount": 9, "totalTokenCount": 0}}')).totalTokens,
+        usage(json.decode('{"usageMetadata": {"promptTokenCount": 9, ' +
+            '"totalTokenCount": 0}}')).totalTokens,
         0);
     testing.assertEqual(usage(json.decode('{}')).totalTokens, 0);
 }
 
 func testStructuredReply() {
     def reply as json.Value init json.decode(
-        '{"candidates": [{"content": {"parts": [{"text": "{\"city\": \"Vienna\", \"population\": 2006134}"}], "role": "model"}, "finishReason": "STOP"}]}');
+        '{"candidates": [{"content": {"parts": [{"text": "{\"city\": \"Vienna\",' +
+            ' \"population\": 2006134}"}], "role": "model"}, "finishReason": "STOP"}]}');
     def v as json.Value init textJson($reply);
     testing.assertEqual(json.asString($v, "/city"), "Vienna");
     testing.assertEqual(json.asInt($v, "/population"), 2006134);
     def cut as json.Value init json.decode(
-        '{"candidates": [{"content": {"parts": [{"text": "{\"city\": \"Vie"}], "role": "model"}, "finishReason": "MAX_TOKENS"}]}');
+        '{"candidates": [{"content": {"parts": [{"text": "{\"city\": \"Vie"}], "role": "model"},' +
+            ' "finishReason": "MAX_TOKENS"}]}');
     try {
         textJson($cut);
         missed("cut short");

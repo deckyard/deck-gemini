@@ -6,7 +6,10 @@
 # via include.
 
 # a CachedContent as the API reference describes it
-def const CACHED as string init '{"name": "cachedContents/4d2kd477o3pg", "model": "models/gemini-3.8-flash", "displayName": "manual", "createTime": "2026-11-14T10:00:00.000000Z", "updateTime": "2026-11-14T10:00:00.000000Z", "expireTime": "2026-11-14T10:05:00.000000Z", "usageMetadata": {"totalTokenCount": 43130}}';
+def const CACHED as string init '{"name": "cachedContents/4d2kd477o3pg",' +
+    ' "model": "models/gemini-3.8-flash", "displayName": "manual",' +
+    ' "createTime": "2026-11-14T10:00:00.000000Z", "updateTime": "2026-11-14T10:00:00.000000Z",' +
+    ' "expireTime": "2026-11-14T10:05:00.000000Z", "usageMetadata": {"totalTokenCount": 43130}}';
 
 func testCacheLifecycle() {
     def renewed as string init strings.replace(CACHED, "10:05:00", "10:10:00");
@@ -20,7 +23,10 @@ func testCacheLifecycle() {
         "DELETE /v1beta/cachedContents/4d2kd477o3pg": answer(200, '{}'),
         "POST /v1beta/models/gemini-3.8-flash:generateContent": answer(
             200,
-            '{"candidates": [{"content": {"role": "model", "parts": [{"text": "Chapter 2 is about caching."}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 43140, "cachedContentTokenCount": 43130, "candidatesTokenCount": 7, "totalTokenCount": 43147}}')
+            '{"candidates": [{"content": {"role": "model",' +
+                ' "parts": [{"text": "Chapter 2 is about caching."}]}, "finishReason": "STOP"}],' +
+                ' "usageMetadata": {"promptTokenCount": 43140, "cachedContentTokenCount": 43130,' +
+                ' "candidatesTokenCount": 7, "totalTokenCount": 43147}}')
     });
     def c as Client init fakeClient($f);
     def docs as json.Value init withSystem(

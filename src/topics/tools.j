@@ -18,7 +18,8 @@ def const FUNCTION_NAME as string init '^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$';
 /**
  * A function the model asked to call.
  *
- * @field id {string} the call's id, `""` when the model sent none (Gemini 3 and later always send one); its result carries it back
+ * @field id {string} the call's id, `""` when the model sent none (Gemini 3 and later always send
+ *   one); its result carries it back
  * @field name {string} the function's name
  * @field input {json.Value} the arguments (the call's `args`), an object
  */
@@ -31,12 +32,16 @@ export def struct ToolCall {
 /**
  * What `runTools` ended with.
  *
- * @field reply {json.Value} the last reply: the one that called no function (or was blocked: check `blockReason`), or with `stopped` "maxTurns" the last one that still called functions
- * @field request {json.Value} the request with every turn added, the last reply's included when it had an answer: add a user turn and `chat` or `runTools` it to go on; with `stopped` "maxTurns" it ends with the results of the last calls, so `chat` or `runTools` it as it is
+ * @field reply {json.Value} the last reply: the one that called no function (or was blocked: check
+ *   `blockReason`), or with `stopped` "maxTurns" the last one that still called functions
+ * @field request {json.Value} the request with every turn added, the last reply's included when it
+ *   had an answer: add a user turn and `chat` or `runTools` it to go on; with `stopped` "maxTurns"
+ *   it ends with the results of the last calls, so `chat` or `runTools` it as it is
  * @field turns {int} how many replies the loop asked for
  * @field calls {int} how many function calls the handler ran
  * @field usage {Usage} the token counts of every reply, summed
- * @field stopped {string} `""` when the model finished, `"maxTurns"` when the loop ran out of turns while the model still called functions
+ * @field stopped {string} `""` when the model finished, `"maxTurns"` when the loop ran out of turns
+ *   while the model still called functions
  */
 export def struct ToolRun {
     reply as json.Value,
@@ -54,18 +59,23 @@ export def struct ToolRun {
  * `VALIDATED` is the closest it offers. Check arguments before acting on
  * them, with the `jsonschema` deck.
  *
- * @param name {string} the name the model calls it by: letters, digits, `_`, `.`, `:` and `-`, at most 128
+ * @param name {string} the name the model calls it by: letters, digits, `_`, `.`, `:` and `-`, at
+ *   most 128
  * @param description {string} what it does and when to use it; the model reads it
- * @param schema {json.Value} its parameters as a schema object (`type`, `properties`, `required`), JSON `null` for none
+ * @param schema {json.Value} its parameters as a schema object (`type`, `properties`, `required`),
+ *   JSON `null` for none
  * @return {json.Value} `{"name", "description", "parameters"}`
- * @throws {GeminiError} kind "gemini" when the name is malformed or the schema is neither an object nor null
+ * @throws {GeminiError} kind "gemini" when the name is malformed or the schema is neither an object
+ *   nor null
  * @example
  *   def weather as json.Value init gemini.tool("getWeather", "The weather in a city now.",
- *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
+ *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, ' +
+ *           '"required": ["city"]}'));
  */
 export func tool(name as string, description as string, schema as json.Value) as json.Value {
     if (not regex.matches(FUNCTION_NAME, $name)) {
-        fail("a function name is letters, digits, _ . : and -, starting with a letter or _, at most 128, got " +
+        fail("a function name is letters, digits, _ . : and -, starting with a letter or _," +
+            " at most 128, got " +
             shown($name));
     }
     def d as json.Value init json.map({"name": $name, "description": $description});
@@ -88,14 +98,17 @@ export func tool(name as string, description as string, schema as json.Value) as
  * never both. As with `tool`, the schema steers the model and is not
  * enforced.
  *
- * @param name {string} the name the model calls it by: letters, digits, `_`, `.`, `:` and `-`, at most 128
+ * @param name {string} the name the model calls it by: letters, digits, `_`, `.`, `:` and `-`, at
+ *   most 128
  * @param description {string} what it does and when to use it; the model reads it
  * @param schema {json.Value} its parameters as a JSON Schema object
  * @return {json.Value} `{"name", "description", "parametersJsonSchema"}`
  * @throws {GeminiError} kind "gemini" when the name is malformed or the schema is not an object
  * @example
- *   def weather as json.Value init gemini.jsonSchemaTool("getWeather", "The weather in a city now.",
- *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"], "additionalProperties": false}'));
+ *   def weather as json.Value init gemini.jsonSchemaTool("getWeather",
+ *       "The weather in a city now.",
+ *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, ' +
+ *           '"required": ["city"], "additionalProperties": false}'));
  */
 export func jsonSchemaTool(
     name as string,
@@ -117,7 +130,8 @@ export func jsonSchemaTool(
  * @param req {json.Value} the request
  * @param decl {json.Value} from `tool`
  * @return {json.Value} the request
- * @throws {GeminiError} kind "gemini" when the tool is not an object with a name, or a tool of that name is offered already
+ * @throws {GeminiError} kind "gemini" when the tool is not an object with a name, or a tool of that
+ *   name is offered already
  */
 export func addTool(req as json.Value, decl as json.Value) as json.Value {
     return addTools($req, [$decl]);
@@ -138,7 +152,8 @@ export func addTools(req as json.Value, decls as list of json.Value) as json.Val
     }
     def at as int init -1;
     for (def i in 0..json.length($req, "/tools")) {
-        if (json.typeOf($req, "/tools/" + convert.toString($i) + "/functionDeclarations") == "list") {
+        if (json.typeOf($req, "/tools/" + convert.toString($i) + "/functionDeclarations") ==
+            "list") {
             $at = $i;
             break;
         }
@@ -187,7 +202,8 @@ export func toolError(message as string) as json.Value {
  *
  * @param req {json.Value} the request
  * @param mode {string} one of `TOOL_MODES`
- * @param allowed {list of string} with `ANY` or `VALIDATED`, the only functions it may call; empty for all
+ * @param allowed {list of string} with `ANY` or `VALIDATED`, the only functions it may call; empty
+ *   for all
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the mode is not one of them
  */
@@ -267,7 +283,8 @@ func responsePart(call as ToolCall, result as json.Value) {
  *
  * @param req {json.Value} the request
  * @param calls {list of ToolCall} the calls, from `toolCalls`
- * @param results {list of json.Value} one result per call; an object is sent as is, anything else as `{"result": ...}`
+ * @param results {list of json.Value} one result per call; an object is sent as is, anything else
+ *   as `{"result": ...}`
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the lists differ in length or are empty
  */
@@ -302,9 +319,12 @@ export func addToolResults(
  *
  * @param c {Client} the client
  * @param req {json.Value} the request, with the functions offered (`addTools`)
- * @param handler {func} `func(name as string, input as json.Value)` returning a `json.Value`: the result of calling `name` with `input`
+ * @param handler {func} `func(name as string, input as json.Value)` returning a `json.Value`: the
+ *   result of calling `name` with `input`
  * @param maxTurns {int} the most replies to ask for, 1 to `MAX_TOOL_TURNS`
- * @return {ToolRun} the last reply, the whole conversation, the turns, calls, summed usage and why it stopped (`stopped` "maxTurns" when the model still called functions after `maxTurns` replies; their results are in `request`)
+ * @return {ToolRun} the last reply, the whole conversation, the turns, calls, summed usage and why
+ *   it stopped (`stopped` "maxTurns" when the model still called functions after `maxTurns`
+ *   replies; their results are in `request`)
  * @throws {GeminiError} kind "gemini" when the API refuses a request
  * @example
  *   func tool(name as string, input as json.Value) {
@@ -326,10 +346,13 @@ export func runTools(c as Client, req as json.Value, handler as func, maxTurns a
  *
  * @param c {Client} the client
  * @param req {json.Value} the request, with the functions offered
- * @param handler {func} `func(name as string, input as json.Value, context as json.Value)` returning a `json.Value`
+ * @param handler {func} `func(name as string, input as json.Value, context as json.Value)`
+ *   returning a `json.Value`
  * @param context {json.Value} passed to every call
  * @param maxTurns {int} the most replies to ask for, 1 to `MAX_TOOL_TURNS`
- * @return {ToolRun} the last reply, the whole conversation, the turns, calls, summed usage and why it stopped (`stopped` "maxTurns" when the model still called functions after `maxTurns` replies; their results are in `request`)
+ * @return {ToolRun} the last reply, the whole conversation, the turns, calls, summed usage and why
+ *   it stopped (`stopped` "maxTurns" when the model still called functions after `maxTurns`
+ *   replies; their results are in `request`)
  * @throws {GeminiError} kind "gemini" when the API refuses a request
  */
 export func runToolsWith(

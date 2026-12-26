@@ -52,7 +52,8 @@ def const FIELD_FORM as string init '^[a-z][A-Za-z0-9]{0,63}$';
  *
  * @field inputTokens {int} every prompt token, cached content included (`promptTokenCount`)
  * @field outputTokens {int} the answer (`candidatesTokenCount`), without the thinking
- * @field totalTokens {int} Google's `totalTokenCount`: input, output, thinking and tool results; when the API sent none, that sum
+ * @field totalTokens {int} Google's `totalTokenCount`: input, output, thinking and tool results;
+ *   when the API sent none, that sum
  * @field cachedTokens {int} the part of the prompt read from a cache (`cachedContentTokenCount`)
  * @field reasoningTokens {int} the thinking (`thoughtsTokenCount`)
  * @field toolUseTokens {int} the results of built-in tools (`toolUsePromptTokenCount`)
@@ -164,7 +165,8 @@ func checkMime(mimeType as string) {
  * @return {json.Value} `{"inlineData": {"mimeType": ..., "data": <base64>}}`
  * @throws {GeminiError} kind "gemini" when the MIME type is malformed
  * @example
- *   $req = gemini.addParts($req, "user", [gemini.textPart("What is this?"), gemini.inlinePart("image/png", fs.readBytes("cat.png"))]);
+ *   $req = gemini.addParts($req, "user", [gemini.textPart("What is this?"),
+ *       gemini.inlinePart("image/png", fs.readBytes("cat.png"))]);
  */
 export func inlinePart(mimeType as string, data as bytes) as json.Value {
     checkMime($mimeType);
@@ -295,10 +297,13 @@ export func withConfig(req as json.Value, name as string, value as json.Value) a
  * are not sent together). Read the answer with `textJson`.
  *
  * @param req {json.Value} the request
- * @param schema {json.Value} the schema, a JSON Schema object (Google supports a subset and ignores the rest)
+ * @param schema {json.Value} the schema, a JSON Schema object (Google supports a subset and ignores
+ *   the rest)
  * @return {json.Value} the request
  * @example
- *   $req = gemini.withJsonSchema($req, json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}'));
+ *   $req = gemini.withJsonSchema($req,
+ *       json.decode('{"type": "object", "properties": {"city": {"type": "string"}}, ' +
+ *           '"required": ["city"]}'));
  */
 export func withJsonSchema(req as json.Value, schema as json.Value) as json.Value {
     if (json.typeOf($schema) != "map") {
@@ -341,7 +346,8 @@ export func withThinkingLevel(req as json.Value, level as string) as json.Value 
  * both together.
  *
  * @param req {json.Value} the request
- * @param tokens {int} -1 for dynamic, 0 to turn thinking off where the model allows, else up to 32768 (2.5 Pro's most; 2.5 Flash takes up to 24576)
+ * @param tokens {int} -1 for dynamic, 0 to turn thinking off where the model allows, else up to
+ *   32768 (2.5 Pro's most; 2.5 Flash takes up to 24576)
  * @return {json.Value} the request
  */
 export func withThinkingBudget(req as json.Value, tokens as int) as json.Value {
@@ -382,7 +388,9 @@ func thinkingConfig(req as json.Value) {
  * earlier one for it.
  *
  * @param req {json.Value} the request
- * @param category {string} such as `HARM_CATEGORY_HARASSMENT`, `HARM_CATEGORY_HATE_SPEECH`, `HARM_CATEGORY_SEXUALLY_EXPLICIT`, `HARM_CATEGORY_DANGEROUS_CONTENT`, `HARM_CATEGORY_CIVIC_INTEGRITY`
+ * @param category {string} such as `HARM_CATEGORY_HARASSMENT`, `HARM_CATEGORY_HATE_SPEECH`,
+ *   `HARM_CATEGORY_SEXUALLY_EXPLICIT`, `HARM_CATEGORY_DANGEROUS_CONTENT`,
+ *   `HARM_CATEGORY_CIVIC_INTEGRITY`
  * @param threshold {string} one of `SAFETY_THRESHOLDS`
  * @return {json.Value} the request
  * @throws {GeminiError} kind "gemini" when the category or threshold is malformed
@@ -433,9 +441,11 @@ export func withCachedContent(req as json.Value, name as string) as json.Value {
  *
  * @param c {Client} the client
  * @param req {json.Value} the request, from `newRequest`
- * @return {json.Value} the `GenerateContentResponse`: `candidates`, `promptFeedback`, `usageMetadata`, `modelVersion`, `responseId`
+ * @return {json.Value} the `GenerateContentResponse`: `candidates`, `promptFeedback`,
+ *   `usageMetadata`, `modelVersion`, `responseId`
  * @throws {GeminiError} kind "gemini" when the request is malformed or the API refuses it
- * @throws {Error} kind "limit" when the request is over 100 MB or the reply over the cap; "timeout" past the deadline; "closed" when the server hung up
+ * @throws {Error} kind "limit" when the request is over 100 MB or the reply over the cap; "timeout"
+ *   past the deadline; "closed" when the server hung up
  * @example
  *   def reply as json.Value init gemini.chat($c, $req);
  *   io.printf("%s\n", gemini.text($reply));
@@ -482,7 +492,8 @@ export func countTokens(c as Client, req as json.Value) as int {
  * `BLOCKED_FINISH_REASONS`.
  *
  * @param reply {json.Value} a reply of `chat`
- * @return {string} such as `SAFETY`, `PROHIBITED_CONTENT` or `RECITATION`; `""` when nothing was blocked
+ * @return {string} such as `SAFETY`, `PROHIBITED_CONTENT` or `RECITATION`; `""` when nothing was
+ *   blocked
  */
 export func blockReason(reply as json.Value) as string {
     def prompt as string init textAt($reply, "/promptFeedback/blockReason");
@@ -579,7 +590,9 @@ func partTexts(reply as json.Value, thought as bool) {
  *
  * @param reply {json.Value} a reply of `chat`
  * @return {string} the text, `""` when the answer is only function calls
- * @throws {GeminiError} kind "gemini.blocked" (status 200, `blockReason` the reason) when the prompt was blocked or the answer stopped for its content (`blockReason`); kind "gemini" when there is no candidate
+ * @throws {GeminiError} kind "gemini.blocked" (status 200, `blockReason` the reason) when the
+ *   prompt was blocked or the answer stopped for its content (`blockReason`); kind "gemini" when
+ *   there is no candidate
  * @example
  *   io.printf("%s\n", gemini.text($reply));
  */
@@ -607,7 +620,8 @@ export func thoughts(reply as json.Value) as string {
  *
  * @param reply {json.Value} a reply of `chat`
  * @return {json.Value} the document
- * @throws {GeminiError} kind "gemini.blocked" as `text`; kind "gemini" when the text is not JSON (a `MAX_TOKENS` finish cuts it short)
+ * @throws {GeminiError} kind "gemini.blocked" as `text`; kind "gemini" when the text is not JSON (a
+ *   `MAX_TOKENS` finish cuts it short)
  */
 export func textJson(reply as json.Value) as json.Value {
     def t as string init text($reply);
@@ -626,7 +640,8 @@ export func textJson(reply as json.Value) as json.Value {
  * Why the first candidate stopped.
  *
  * @param reply {json.Value} a reply of `chat`
- * @return {string} such as `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `MALFORMED_FUNCTION_CALL`; `""` without a candidate
+ * @return {string} such as `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `MALFORMED_FUNCTION_CALL`;
+ *   `""` without a candidate
  */
 export func finishReason(reply as json.Value) as string {
     return textAt($reply, "/candidates/0/finishReason");
