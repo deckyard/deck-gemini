@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -17,8 +14,8 @@ It is one of three LLM decks (`openai`, `anthropic`, `gemini`), one per
 vendor API rather than one generic client: the wire formats differ in every
 part a client touches (roles and `parts`, `systemInstruction`,
 `functionCall` arguments as objects, thought signatures, Google's error
-body), and a common layer would hide what each vendor does well. A
-provider-neutral facade is planned as its own deck over the three.
+body), and a common layer would hide what each vendor does well. The
+provider-neutral facade over the three is the `@deckyard/llm` deck.
 
 Out of scope, on purpose:
 
@@ -214,6 +211,6 @@ caching, embeddings, the model list).
 - `json`'s decoder caps throwing `"limit"` (M28.68).
 - Streaming responses and the `sse` module (M30.9, 0.29.0), hence the
   floor `>=0.29.0`.
-- Later: bulk number reads from `json`
-  (M29.8), streaming request bodies (M30.10) and a smaller `Value`
-  (M29.11) would lift the limitations above.
+- Bulk number reads from `json` (M29.8) and streaming request bodies
+  (`http.sendFile`, M30.10) are available at the floor and would lift the
+  limitations above; the deck does not use them yet.

@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Files
 
 Media too large to inline (a request is at most 100 MB in all), or used in
@@ -46,15 +43,16 @@ The start is retried like any request. The data step is not: send the
 file again after a failure. It has its own deadline, 5 minutes plus 1
 minute per 100 MB begun (25 minutes for 2 GB), or what
 `withUploadTimeout(c, ms)` sets; the client's `withTimeout` covers the
-other requests. The whole file is held in memory until `http`
-streams request bodies (M30.9).
+other requests. The whole file is held in memory; `http.sendFile` would
+stream it, and the deck does not use it yet.
 
 ## Processing, listing, deleting
 
 A file may be `PROCESSING` for a while after its upload (video above
 all) before it can be used. `waitForFile(c, name, timeoutMs)` polls until the
 state is `ACTIVE` (every half second at first, at most every 5 s), throws
-kind `"gemini"` on `FAILED` and kind `"timeout"` when the time is up.
+kind `"gemini"` on `FAILED` and kind `"timeout"` when the time is up. Each
+poll's deadline is the client's, cut to the time left (at least 1 s).
 
 | Function | Does |
 |---|---|

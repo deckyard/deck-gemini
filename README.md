@@ -22,7 +22,7 @@ This deck is part of [Deckyard](https://github.com/deckyard), community decks fo
 jvc add @deckyard/gemini
 ```
 
-This vendors the deck to `vendor/@deckyard/gemini/`. Without `jvc`, unpack
+This vendors the deck to `vendor/deckyard/gemini/`. Without `jvc`, unpack
 the `src/` subtree of a release archive (`deckyard-gemini-<version>.tar.gz`)
 there.
 
