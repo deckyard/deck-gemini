@@ -24,7 +24,8 @@ export def const MAX_STREAM_PARTS as int init 4096;
  *   last `usageMetadata` wins)
  * @field candidate {json.Value} the candidate's fields other than `content`, as they have arrived
  * @field parts {list of json.Value} the parts so far; a text part's `text` is kept in `texts`
- * @field texts {list of string} each part's text so far, `""` for a part without text
+ * @field texts {list of list of string} each part's text so far, in the pieces `grown` keeps; `[]`
+ *   for a part without text
  * @field reply {json.Value} the whole reply, once `done`
  * @field done {bool} whether the reply has ended
  */
@@ -35,7 +36,7 @@ export def struct Stream {
     head as json.Value,
     candidate as json.Value,
     parts as list of json.Value,
-    texts as list of string,
+    texts as list of list of string,
     reply as json.Value,
     done as bool
 };
@@ -323,6 +324,44 @@ func plainText(p as json.Value) as bool {
 }
 
 /**
+ * Add a piece to a text that grows with every event. The text is kept as a
+ * short list, entry `k` either `""` or 2^k pieces joined, later entries the
+ * older text: a stream is a value and copied from event to event, so one
+ * string, or one entry per piece, would be copied whole each time.
+ *
+ * @param parts {list of string} the text so far, `[]` to start
+ * @param piece {string} the piece, `""` for none
+ * @return {list of string} the text with the piece; `joined` reads it
+ */
+func grown(parts as list of string, piece as string) as list of string {
+    if ($piece == "") {
+        return $parts;
+    }
+    def out as list of string init $parts;
+    def carry as string init $piece;
+    for (def k in 0..len($out)) {
+        if ($out[$k] == "") {
+            $out[$k] = $carry;
+            return $out;
+        }
+        $carry = $out[$k] + $carry;
+        $out[$k] = "";
+    }
+    $out[] = $carry;
+    return $out;
+}
+
+/**
+ * The text `grown` built up.
+ *
+ * @param parts {list of string} its pieces
+ * @return {string} the text
+ */
+func joined(parts as list of string) as string {
+    return strings.join(lists.reverse($parts), "");
+}
+
+/**
  * Throw the error an event carries: the API failed after the reply began.
  *
  * @param s {Stream} the stream
@@ -392,8 +431,6 @@ func takeEvent(s as Stream, data as string) as Chunk {
         failEvent($st, $v);
     }
     $st.head = mergedMembers($st.head, $v, "candidates");
-    def text as string init "";
-    def thoughts as string init "";
     def t as string init json.typeOf($v, "/candidates");
     if ($t == "missing" or $t == "null") {
         return Chunk{text: "", thoughts: "", event: $v, done: false, stream: $st};
@@ -417,6 +454,8 @@ func takeEvent(s as Stream, data as string) as Chunk {
     if ($pt != "list") {
         fail($st.what + ": an event's parts are not a list");
     }
+    def text as list of string init [];
+    def thoughts as list of string init [];
     for (def i in 0..json.length($cand, "/content/parts")) {
         def p as json.Value init json.get($cand, "/content/parts/" + convert.toString($i));
         if (json.typeOf($p) != "map") {
@@ -429,15 +468,15 @@ func takeEvent(s as Stream, data as string) as Chunk {
         if ($isText) {
             $piece = json.asString($p, "/text");
             if ($thought) {
-                $thoughts = $thoughts + $piece;
+                $thoughts[] = $piece;
             } else {
-                $text = $text + $piece;
+                $text[] = $piece;
             }
             def last as int init len($st.parts) - 1;
             if ($last >= 0 and plainText($p) and plainText($st.parts[$last]) and
                 (json.typeOf($st.parts[$last], "/thought") == "bool" and
                 json.asBool($st.parts[$last], "/thought")) == $thought) {
-                $st.texts[$last] = $st.texts[$last] + $piece;
+                $st.texts[$last] = grown($st.texts[$last], $piece);
                 continue;
             }
         }
@@ -451,9 +490,15 @@ func takeEvent(s as Stream, data as string) as Chunk {
             $p = json.set($p, "/text", "");
         }
         $st.parts[] = $p;
-        $st.texts[] = $piece;
+        $st.texts[] = grown([], $piece);
     }
-    return Chunk{text: $text, thoughts: $thoughts, event: $v, done: false, stream: $st};
+    return Chunk{
+        text: strings.join($text, ""),
+        thoughts: strings.join($thoughts, ""),
+        event: $v,
+        done: false,
+        stream: $st
+    };
 }
 
 /**
@@ -473,7 +518,7 @@ func finishStream(s as Stream) as Stream {
         for (def i in 0..len($st.parts)) {
             def p as json.Value init $st.parts[$i];
             if (json.typeOf($p, "/text") == "string") {
-                $p = json.set($p, "/text", $st.texts[$i]);
+                $p = json.set($p, "/text", joined($st.texts[$i]));
             }
             $parts[] = $p;
         }

@@ -394,3 +394,21 @@ func testStreamBadEventsStayInKind() {
         stopFake($f);
     }
 }
+
+# The pieces come out in order, whatever their number, and stay few: each event
+# copies the list.
+func testStreamedPieces() {
+    def parts as list of string init [];
+    def want as list of string init [];
+    testing.assertEqual(joined($parts), "");
+    for (def i in 0..1000) {
+        def piece as string init convert.toString($i) + ",";
+        $parts = grown(grown($parts, $piece), "");
+        $want[] = $piece;
+        testing.assertTrue(len($parts) <= 10);
+        if ($i % 37 == 0) {
+            testing.assertEqual(joined($parts), strings.join($want, ""));
+        }
+    }
+    testing.assertEqual(joined($parts), strings.join($want, ""));
+}

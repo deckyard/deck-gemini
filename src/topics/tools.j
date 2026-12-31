@@ -21,7 +21,9 @@ def const FUNCTION_NAME as string init '^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$';
  * @field id {string} the call's id, `""` when the model sent none (Gemini 3 and later always send
  *   one); its result carries it back
  * @field name {string} the function's name
- * @field input {json.Value} the arguments (the call's `args`), an object
+ * @field input {json.Value} the arguments (the call's `args`), an object, `{}` when the call has
+ *   none; JSON `null` when they are not an object: do not run such a call, answer it with a
+ *   `toolError`
  */
 export def struct ToolCall {
     id as string,
@@ -246,8 +248,11 @@ export func toolCalls(reply as json.Value) as list of ToolCall {
             fail("a function call in the reply has no name");
         }
         def args as json.Value init json.map();
-        if (json.typeOf($parts, $p + "/args") == "map") {
+        def t as string init json.typeOf($parts, $p + "/args");
+        if ($t == "map") {
             $args = json.get($parts, $p + "/args");
+        } elseif ($t != "missing" and $t != "null") {
+            $args = json.decode("null");
         }
         $calls[] = ToolCall{id: textAt($parts, $p + "/id"), name: $name, input: $args};
     }
@@ -438,6 +443,11 @@ func toolLoop(
         }
         def results as list of json.Value init [];
         for (def call in $calls) {
+            if (json.isNull($call.input)) {
+                $results[] = toolError(
+                    "the arguments are not a JSON object; call the tool again with an object");
+                continue;
+            }
             def size as int init encoding.lenBytes(json.encode($call.input));
             if ($size > $c.maxToolInput) {
                 $results[] = toolError(io.sprintf(

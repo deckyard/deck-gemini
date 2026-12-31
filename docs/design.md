@@ -56,8 +56,10 @@ Out of scope, on purpose:
   repeated name is refused. A handler that throws ends the loop with its
   error unchanged; `toolError(message)` gives the model an error result to
   recover from instead. A call whose arguments encode to more than
-  `withMaxToolInput` (1 MiB by default) is answered with a `toolError`
-  without calling the handler.
+  `withMaxToolInput` (1 MiB by default), or whose `args` are not an object,
+  is answered with a `toolError` without calling the handler. `toolCalls`
+  hands the second out with `input` JSON `null`, as the `openai` deck does;
+  only a missing or `null` `args` reads as a call without arguments.
 - **The tool loop does not lose the conversation.** After `maxTurns`
   replies that still call functions it runs those calls, adds their
   results and returns with `ToolRun.stopped` set to `"maxTurns"`; the
@@ -106,6 +108,12 @@ Out of scope, on purpose:
   them, which is what Google wants back. The `openai` and `anthropic` decks share the names
   (`openStream`, `next`, `closeStream`, `streamReply`), so the `llm` deck
   can stream through the three.
+- **Streamed text is kept in pieces.** A `Stream` is a value, copied from
+  event to event, so one growing string costs quadratic time, and a list with
+  one entry per event does too. `grown` merges pieces like a binary counter
+  (entry `k` is empty or 2^k pieces), which keeps each part's list under 32
+  entries and copies each byte about log2 of the event count times; `joined`
+  puts the text together once, at the end.
 - **A stream has one candidate.** A `candidateCount` other than 1 is
   refused before sending, and an event with another candidate is an
   error, so the joined reply is never a mix.

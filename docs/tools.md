@@ -99,7 +99,9 @@ The model's arguments arrive parsed in the reply. A call whose arguments
 are over the client's cap (`withMaxToolInput(c, bytes)`, measured as
 JSON, 1 MiB by default) is not handed to the handler: the model gets
 `toolError("the input is over <m> bytes; call the tool again with a
-smaller input")` instead and can try again.
+smaller input")` instead and can try again. So it does when a call's
+arguments are not an object; `toolCalls` returns such a call with `input` JSON
+`null`.
 
 ## Passing context to a handler
 

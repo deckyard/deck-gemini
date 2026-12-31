@@ -343,3 +343,30 @@ func testToolInputCap() {
         testing.assertEqual($e.kind, "gemini");
     }
 }
+
+# Arguments that are not an object are no call without arguments: the handler
+# is not run, the model is told.
+func testToolArgumentsNotAnObject() {
+    for (def args in ['"str"', '[1]', '5', 'false']) {
+        def reply as string init '{"candidates": [{"content": {"role": "model", "parts": [' +
+            '{"functionCall": {"id": "c1", "name": "getWeather", "args": ' + $args + '}}]},' +
+            ' "finishReason": "STOP", "index": 0}]}';
+        testing.assertTrue(json.isNull(toolCalls(json.decode($reply))[0].input));
+        def f as Fake init startFake({
+            "POST /v1beta/models/gemini-3.8-flash:generateContent": answer(200, $reply) + NEXT +
+                answer(200, ANSWERED)
+        });
+        def run as ToolRun init runTools(fakeClient($f), weatherRequest(), weatherTool, 4);
+        def seen as list of string init stopFake($f);
+        testing.assertEqual([$run.calls, $run.turns], [0, 2]);
+        testing.assertEqual(
+            json.asString(
+                seenBody($seen[1]),
+                "/contents/2/parts/0/functionResponse/response/error"),
+            "the arguments are not a JSON object; call the tool again with an object");
+    }
+    def none as list of ToolCall init toolCalls(json.decode(
+        '{"candidates": [{"content": {"parts": [{"functionCall": {"name": "now",' +
+            ' "args": null}}]}}]}'));
+    testing.assertEqual(json.encode($none[0].input), '{}');
+}

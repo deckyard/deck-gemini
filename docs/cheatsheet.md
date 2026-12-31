@@ -218,7 +218,7 @@ sends it as `parametersJsonSchema` (JSON Schema, with
 |---|---|
 | `id as string` | the call's id, `""` when the model sent none |
 | `name as string` | the function |
-| `input as json.Value` | the arguments (`args`), an object |
+| `input as json.Value` | the arguments (`args`), an object; JSON `null` when they were not one |
 
 ### `ToolRun`
 
@@ -241,7 +241,7 @@ sends it as `parametersJsonSchema` (JSON Schema, with
 | `head as json.Value` | the reply's fields other than `candidates`, as they arrived |
 | `candidate as json.Value` | the candidate's fields other than `content`, as they arrived |
 | `parts as list of json.Value` | the parts so far, a text part's text kept in `texts` |
-| `texts as list of string` | each part's text so far |
+| `texts as list of list of string` | each part's text so far, in internal pieces |
 | `reply as json.Value` | the whole reply, once `done` |
 | `done as bool` | whether the reply has ended |
 
